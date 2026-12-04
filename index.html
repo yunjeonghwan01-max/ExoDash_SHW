@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#f3d9ff">
-<title>BALL RUSH</title>
+<title>ExoDASH</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Bungee&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -26,36 +26,48 @@
 <!-- 메인 메뉴 -->
 <div id="menu" class="screen">
   <div class="panel menu-panel">
-    <h1 class="logo"><span>BALL</span><span>RUSH</span></h1>
-    <div class="tagline">볼 러시 · 꾹 누르고 날아올라라</div>
-    <div class="menu-stats">
-      <div><small>BEST</small><b id="menuBest">0</b></div>
-      <div><small>COIN</small><b class="coin-text">🪙 <span id="menuCoins">0</span></b></div>
+    <!-- 왼쪽: 로고 · 기록 · 버튼 -->
+    <div class="menu-col menu-main">
+      <h1 class="logo"><span>Exo</span><span>DASH</span></h1>
+      <div class="tagline">엑소대시 · 꾹 누르고 날아올라라</div>
+      <div class="menu-stats">
+        <div><small>BEST</small><b id="menuBest">0</b></div>
+        <div><small>COIN</small><b class="coin-text">🪙 <span id="menuCoins">0</span></b></div>
+      </div>
+      <button id="btnPlay" class="btn btn-play">PLAY</button>
+      <button id="btnRanked" class="btn btn-ranked">🏆 RANKED <small>전시회 랭킹전</small></button>
+      <div class="menu-row">
+        <button id="btnSkills" class="btn btn-skill">
+          <small>장착 스킬 [E]</small>
+          <span id="menuSkill">🚀 NITRO BURST</span>
+        </button>
+        <button id="btnCustom" class="btn btn-custom">🎨 꾸미기</button>
+      </div>
+      <button id="btnMute" class="btn-mini">🔊 소리 켜짐</button>
     </div>
-    <div class="missions">
-      <div class="missions-head">DAILY MISSION <small>매일 자정에 새로고침</small></div>
-      <div id="menuMissions"></div>
+    <!-- 가운데: 랭킹 · 미션 -->
+    <div class="menu-col menu-side">
+      <div class="board mini">
+        <div class="board-head">🏆 RANKING TOP 5 <span class="board-status"></span></div>
+        <ol id="menuBoard" class="board-list"></ol>
+      </div>
+      <div class="missions">
+        <div class="missions-head">DAILY MISSION <small>매일 자정에 새로고침</small></div>
+        <div id="menuMissions"></div>
+      </div>
     </div>
-    <button id="btnPlay" class="btn btn-play">PLAY</button>
-    <button id="btnRanked" class="btn btn-ranked">🏆 RANKED <small>전시회 랭킹전</small></button>
-    <button id="btnSkills" class="btn btn-skill">
-      <small>장착 스킬 [E]</small>
-      <span id="menuSkill">🚀 NITRO BURST</span>
-    </button>
-    <button id="btnCustom" class="btn btn-custom">🎨 꾸미기</button>
-    <div class="board mini">
-      <div class="board-head">🏆 RANKING TOP 5 <span class="board-status"></span></div>
-      <ol id="menuBoard" class="board-list"></ol>
+    <!-- 오른쪽: 조작법 -->
+    <div class="menu-col menu-help">
+      <div class="help-head">HOW TO PLAY</div>
+      <div class="howto">
+        <div><b>꾹 누르기</b> 앞으로 가속</div>
+        <div><b>공중에서 꾹 → 착지 직전에 떼기</b> PERFECT! 속도 & 점수 폭발</div>
+        <div><b class="red">⚠ 큰 점프에서 착지까지 누르고 있으면</b> 전복 (WIPEOUT)</div>
+        <div><b class="red">◀ 뒤에서 VOID가 쫓아옴</b> 점점 빨라짐, 잡히면 끝</div>
+        <div><b>E / 스킬 버튼</b> 장착한 스킬 발동</div>
+        <div><b class="red">▲ 빨간 적</b> 속도 기준 이상이면 박살, 미만이면 게임오버</div>
+      </div>
     </div>
-    <div class="howto">
-      <div><b>꾹 누르기</b> 앞으로 가속</div>
-      <div><b>공중에서 꾹 → 착지 직전에 떼기</b> PERFECT! 속도 & 점수 폭발</div>
-      <div><b class="red">⚠ 큰 점프에서 착지까지 누르고 있으면</b> 전복 (WIPEOUT)</div>
-      <div><b class="red">◀ 뒤에서 VOID가 쫓아옴</b> 점점 빨라짐, 잡히면 끝</div>
-      <div><b>E / 스킬 버튼</b> 장착한 스킬 발동</div>
-      <div><b class="red">▲ 빨간 적</b> 속도 기준 이상이면 박살, 미만이면 게임오버</div>
-    </div>
-    <button id="btnMute" class="btn-mini">🔊 소리 켜짐</button>
   </div>
 </div>
 
@@ -159,13 +171,13 @@
 </div>
 
 <!-- ?v= 는 캐시 무효화용. JS/CSS 를 바꾸면 숫자를 올려야 이전 파일과 섞이지 않는다 -->
-<script src="js/save.js?v=11"></script>
-<script src="js/audio.js?v=11"></script>
-<script src="js/skills.js?v=11"></script>
-<script src="js/perks.js?v=11"></script>
-<script src="js/missions.js?v=11"></script>
-<script src="js/firebase-config.js?v=11"></script>
-<script src="js/board.js?v=11"></script>
-<script src="js/game.js?v=11"></script>
+<script src="js/save.js?v=14"></script>
+<script src="js/audio.js?v=14"></script>
+<script src="js/skills.js?v=14"></script>
+<script src="js/perks.js?v=14"></script>
+<script src="js/missions.js?v=14"></script>
+<script src="js/firebase-config.js?v=14"></script>
+<script src="js/board.js?v=14"></script>
+<script src="js/game.js?v=14"></script>
 </body>
 </html>
