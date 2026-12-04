@@ -510,12 +510,12 @@ function resetMods() {
 }
 resetMods();
 function limitKm() { return st.breakKm + mods.limitKm; }
-// 폭주 스택별 불꽃 트레일: 1~6 붉은 불꽃(점점 커짐) → 7~9 파란 불꽃 → 10~ 검은 불꽃
+// 폭주 스택별 불꽃 트레일: 1~4 붉은 불꽃(점점 커짐) → 5~7 파란 불꽃 → 8(최대) 검은 불꽃
 function flameStyle(n) {
   if (n <= 0) return null;
-  if (n <= 6) return { tier: 0, scale: 0.55 + 0.13 * n, power: 0.35 + 0.1 * n, add: true, cols: ['#ffe2a0', '#ff6a2b', '#c4142e'] };
-  if (n <= 9) { const k = n - 6; return { tier: 1, scale: 1.35 + 0.18 * k, power: 0.9 + 0.1 * k, add: true, cols: ['#f0fcff', '#3dc8ff', '#1640ff'] }; }
-  const k = Math.min(n - 9, 6);
+  if (n <= 4) return { tier: 0, scale: 0.55 + 0.2 * n, power: 0.35 + 0.15 * n, add: true, cols: ['#ffe2a0', '#ff6a2b', '#c4142e'] };
+  if (n <= 7) { const k = n - 4; return { tier: 1, scale: 1.35 + 0.18 * k, power: 0.9 + 0.1 * k, add: true, cols: ['#f0fcff', '#3dc8ff', '#1640ff'] }; }
+  const k = Math.min(n - 7, 6);
   return { tier: 2, scale: 1.9 + 0.12 * k, power: 1, add: false, cols: ['#000000', '#140320', '#6a0fa0'] };
 }
 function breakSpeed() { return limitKm() / KMH; }
@@ -539,7 +539,7 @@ function newRun(demo) {
     feverMax: 7, nearMiss: 0, revives: 0, perkMark: PERK_EVERY, pickPending: false,
     startBest: Save.data.best, startBestDist: Save.data.bestDist || 0, passedBest: false,
     biome: 0, biomeHue: 0, biomeDark: 0,
-    wipeWarned: false, playT: 0, voidX: START_X - 1800, voidV: 0, voidDanger: 0, beatT: 0, deathReason: null,
+    scoreBy: {}, wipeWarned: false, playT: 0, voidX: START_X - 1800, voidV: 0, voidDanger: 0, beatT: 0, deathReason: null,
   };
   p.shieldT = 0;
   cam = { x: p.x + 300, y: p.y, zoom: baseZoom(), lead: 300, rot: 0 };
@@ -573,6 +573,14 @@ const skillApi = {
   setInvincible() { frameFlags.invincible = true; },
   setNoDrag() { frameFlags.noDrag = true; },
   setGold() { frameFlags.gold = true; },
+  // 점수 배율 추가 (GOLD RUSH 등)
+  addMult(v) { st.mult += v; st.maxMult = Math.max(st.maxMult, st.mult); multPunch = Math.max(multPunch, 0.5); },
+  // VOID를 뒤로 밀어냄 (NITRO)
+  pushVoid(px) {
+    if (mode !== 'play' || st.playT < VOID_GRACE) return;
+    st.voidX -= px;
+    if (st.voidDanger > 0.05) pop('VOID PUSHED BACK!', '#ff2bd6', 30, true);
+  },
   get mods() { return mods; },
   // 하늘길 (SKYWAY)
   skyway: {
@@ -594,7 +602,7 @@ const skillApi = {
     st.coins += n;
     if (mode === 'play' && !ranked) Save.addCoins(n);
     mtrack('coins', n);
-    addScore(1500 * n * st.mult);
+    addScore(1500 * n * st.mult, 'coin');
     const s = worldToScreen(p.x, p.y);
     flyCoins.push({ x0: s.x, y0: s.y - 20, t: 0, dur: rand(0.45, 0.65), side: rand(-1, 1) });
     st.coinChain++; st.coinChainT = 0.8;
@@ -612,8 +620,14 @@ const skillApi = {
       sfx('overdrive', n);
       burst(p.x, p.y, 30 + n * 6, { min: 300, max: 900 + n * 80, cols: ['#ff3b5c', '#b02bff', '#ffb02b', '#fff'], type: 'spark', life: 0.7 });
       if (mode === 'play' && limitKm() > 400) pop('⚠ KEEP YOUR SPEED UP!', '#ff3b5c', 30, true);
-      if (mode === 'play' && n === 7) { banner('BLUE FLAME!!', 'AWAKENED', '#3dc8ff'); wave(p.x, p.y, '#3dc8ff', 1800, 18); flash('#3dc8ff', 0.4); }
-      if (mode === 'play' && n === 10) { banner('BLACK FLAME!!', 'PITCH BLACK', '#b02bff'); wave(p.x, p.y, '#6a0fa0', 2000, 22); flash('#000000', 0.55); shake += 10; }
+      if (mode === 'play' && n === 5) { banner('BLUE FLAME!!', 'AWAKENED', '#3dc8ff'); wave(p.x, p.y, '#3dc8ff', 1800, 18); flash('#3dc8ff', 0.4); }
+      if (mode === 'play' && n === 8) { banner('BLACK FLAME!!', 'PITCH BLACK', '#b02bff'); wave(p.x, p.y, '#6a0fa0', 2000, 22); flash('#000000', 0.55); shake += 10; }
+    },
+    overdriveMax() {
+      odPunch = 0.6;
+      wave(p.x, p.y, '#b02bff', 1100, 10);
+      if (mode === 'play') pop('OVERDRIVE MAX', '#b02bff', 30, true);
+      sfx('boost');
     },
     overdriveTick(n, dt) {
       if (!p.alive) return;
@@ -639,6 +653,13 @@ const skillApi = {
       sfx('goldStart');
       for (let i = 0; i < 40; i++) coinRain.push(newRainCoin(true));
       burst(p.x, p.y, 40, { min: 200, max: 900, cols: ['#ffd84a', '#fff6b0', '#ffb300'], type: 'star', size: 9, life: 0.9 });
+    },
+    // GOLD RUSH 코인 가속: 공 뒤로 금빛 불꽃 + 살짝 줌
+    goldCoinBoost() {
+      boostVis = Math.max(boostVis, 0.45);
+      zoomKick = Math.min(zoomKick, -0.02);
+      const f = forwardDir();
+      for (let i = 0; i < 3; i++) spawn({ x: p.x - f.x * R, y: p.y - f.y * R, vx: -f.x * rand(250, 600) + rand(-60, 60), vy: -f.y * rand(250, 600) + rand(-60, 60), life: rand(0.2, 0.4), size: rand(6, 12), col: pick(['#ffd84a', '#fff6b0', '#ffb300']), type: 'flame', drag: 3 });
     },
     goldTick(dt) {
       if (coinRain.length < 160 && Math.random() < dt * 30) coinRain.push(newRainCoin(false));
@@ -672,10 +693,11 @@ const skillApi = {
     },
     // 하늘길 종료 시 콤보 정산
     skyCombo(n) {
+      st.lastSkyCombo = n; // 하늘길 끝 PERFECT 착지 보너스용
       sfx('skyEnd');
       if (n < 2) return;
-      const pts = 12000 * n * (1 + n * 0.1) * st.mult;
-      addScore(pts);
+      const pts = 5000 * n * (1 + n * 0.02) * st.mult;
+      addScore(pts, 'skyway');
       if (mode === 'play') banner(`SKY COMBO ${n}!`, '+' + fmtShort(pts), '#7ff0ff');
       wave(p.x, p.y, '#7ff0ff', 1600, 14);
       flash('#7ff0ff', 0.25); shake += 8;
@@ -906,7 +928,7 @@ function step(dt) {
 
   // 거리 점수: 속도가 빠를수록 기하급수적으로
   const dx = p.x - x0;
-  if (dx > 0) addScore(dx * 1.5 * st.mult * Math.pow(Math.max(sp, 300) / 1000, 1.5));
+  if (dx > 0) addScore(dx * 1.5 * st.mult * Math.pow(Math.max(sp, 300) / 1000, 1.5), 'dist');
   st.dist = Math.max(st.dist, (p.x - START_X) / PX_PER_M);
   st.maxSpeed = Math.max(st.maxSpeed, sp);
   st.airPts = p.grounded ? 0 : AIR_PTS * Math.pow(p.airTime, 1.7) * st.mult;
@@ -1059,7 +1081,8 @@ function onLanding(impact, nx, ny, airT, holding) {
     else q = 'early';
   }
   // 큰 점프에서 착지 순간까지 누르고 있으면 전복
-  if (q === 'late' && airT >= BIG_AIR && !demo) {
+  // NITRO 발동 중(무적)에는 전복하지 않는다
+  if (q === 'late' && airT >= BIG_AIR && !demo && !frameFlags.invincible) {
     // 판마다 첫 번째는 경고만 (처음 하는 사람이 규칙을 배우도록)
     if (!st.wipeWarned) {
       st.wipeWarned = true;
@@ -1073,6 +1096,7 @@ function onLanding(impact, nx, ny, airT, holding) {
   const cx = p.x - nx * R, cy = p.y - ny * R;
   burst(cx, cy, 16, { angle: Math.atan2(ny, nx), spread: 1.4, min: 150, max: 500, cols: ['#fff', '#ffe9ff'], type: 'dot', size: 6, g: 900 });
 
+  const skyCombo = st.lastSkyCombo; st.lastSkyCombo = 0; // 하늘길 끝 착지 보너스는 첫 착지에서만
   if (q === 'perfect') {
     st.streak++; st.perfects++;
     const boost = (380 + p.charge * 420 + Math.min(st.streak, 8) * 45) * mods.landBoost;
@@ -1080,24 +1104,32 @@ function onLanding(impact, nx, ny, airT, holding) {
     p.vx += tx * boost; p.vy += ty * boost;
     const pts = base * 3 * (1 + p.charge * 0.6);
     st.mult += 1 + 0.5 * Math.min(st.streak, 10);
-    addScore(pts);
+    addScore(pts, 'air');
     if (!demo) { banner('PERFECT!!', (st.streak > 1 ? `${st.streak} STREAK · ` : '') + '+' + fmtShort(pts), null); multPunch = 1; }
     fxPerfect(cx, cy);
     sfx('perfect', st.streak);
     p.eyeHappy = 0.8;
     if (st.streak >= 3) startFever();
+    // SKYWAY 끝에서 떨어지며 PERFECT 착지 → 콤보만큼 배율 보너스 (실력 보상)
+    if (skyCombo > 1) {
+      const add = 0.6 * skyCombo;
+      p.vx += tx * 500; p.vy += ty * 500; // 착지 가속
+      st.mult += add; st.maxMult = Math.max(st.maxMult, st.mult);
+      if (!demo) banner('SKY LANDING!!', `MULTIPLIER +${add.toFixed(1)}`, '#7ff0ff');
+      wave(cx, cy, '#7ff0ff', 1600, 16);
+    }
   } else if (q === 'great') {
     st.streak = 0;
     p.vx += tx * 190; p.vy += ty * 190;
     const pts = base * 1.6;
-    st.mult += 0.5; addScore(pts);
+    st.mult += 0.5; addScore(pts, 'air');
     if (!demo) pop('GREAT! +' + fmtShort(pts), '#2bffb4', 40);
     wave(cx, cy, '#2bffb4', 900, 10);
     burst(cx, cy, 24, { min: 200, max: 700, cols: ['#2bffb4', '#fff', '#2bf0ff'], type: 'spark' });
     shake += 6; sfx('great'); multPunch = 0.6;
   } else {
     st.streak = 0;
-    addScore(base); st.mult += 0.1;
+    addScore(base, 'air'); st.mult += 0.1;
     if (q === 'early' && airT >= BIG_AIR) {
       // 큰 점프에서 너무 일찍 떼면 휘청: 속도 손실
       p.vx *= 0.65; p.vy *= 0.65;
@@ -1163,10 +1195,12 @@ function startFever() {
   } else st.feverT = Math.min(st.feverMax * 2, st.feverT + 2.5);
 }
 
-function addScore(n) {
+// src: 점수 출처 (밸런스 분석용 st.scoreBy 집계)
+function addScore(n, src = 'other') {
   if (mode !== 'play') return;
   const v = n * (st.feverT > 0 ? 2 : 1);
   st.score += v;
+  st.scoreBy[src] = (st.scoreBy[src] || 0) + v;
   if (v > 2e4 && v > st.score * 0.04) scorePunch = Math.min(1, scorePunch + 0.35);
 }
 
@@ -1239,7 +1273,7 @@ function collideObjects(ax, ay, dt) {
 function nearMiss(e) {
   st.nearMiss++;
   const pts = 8000 * st.mult;
-  addScore(pts); st.mult += 0.15;
+  addScore(pts, 'near'); st.mult += 0.15;
   st.maxMult = Math.max(st.maxMult, st.mult);
   mtrack('near', 1);
   if (mode !== 'play') return;
@@ -1257,8 +1291,10 @@ function takeCoin(c) {
   st.coins += v;
   if (mode === 'play' && !ranked) Save.addCoins(v);
   mtrack('coins', v);
+  // 스킬의 코인 획득 훅 (예: GOLD RUSH 코인 가속)
+  if (skill && skill.active > 0 && skill.def.onCoin) skill.def.onCoin(skillApi, skill.stats, v);
   st.coinChain++; st.coinChainT = 0.8;
-  addScore(1500 * v * st.mult);
+  addScore(1500 * v * st.mult, 'coin');
   st.mult += 0.02 * v;
   burst(c.x, c.y, c.big ? 18 : 6, { min: 80, max: c.big ? 500 : 260, cols: c.big ? ['#2bf0ff', '#fff', '#b98bff'] : ['#ffd84a', '#fff6b0'], type: 'star', size: c.big ? 9 : 6, life: 0.5 });
   if (c.big) { sfx('gem'); if (mode === 'play') pop('+10 GEM', '#2bf0ff', 30); } else sfx('coin', st.coinChain);
@@ -1269,7 +1305,7 @@ function takeRing(r) {
   const s = speed() || 1;
   p.vx += p.vx / s * 280; p.vy += p.vy / s * 280;
   const pts = 20000 * st.mult;
-  addScore(pts); st.mult += 0.3;
+  addScore(pts, 'ring'); st.mult += 0.3;
   mtrack('rings', 1);
   if (mode === 'play') pop('RING! +' + fmtShort(pts), '#ffcf2b', 32);
   wave(r.x, r.y, '#ffcf2b', 900, 10);
@@ -1282,8 +1318,9 @@ function smash(e) {
   st.kills++;
   // 스킬의 격파 훅 (예: SKYWAY 연속 격파 콤보) → 점수 배율
   const bonus = skill && skill.def.onSmash ? skill.def.onSmash(skillApi, skill.stats, e) || 1 : 1;
-  const pts = 30000 * st.mult * bonus;
-  addScore(pts); st.mult += e.sky ? 0.08 : 0.25; // 하늘길 적은 수가 많아 배율 상승을 낮춤
+  // 하늘길 적은 수가 아주 많아서(한 번에 수십 마리) 점수·배율 상승을 낮춘다
+  const pts = (e.sky ? 6500 : 30000) * st.mult * bonus;
+  addScore(pts, 'smash'); st.mult += e.sky ? 0.03 : 0.25;
   if (mode === 'play') pop((bonus > 1 ? `SMASH x${+bonus.toFixed(1)}! +` : 'SMASH! +') + fmtShort(pts), bonus > 1 ? '#7ff0ff' : '#ff4060', 36);
   for (let i = 0; i < 16; i++) {
     const a = rand(0, TAU), s = rand(300, 1100);
@@ -1302,7 +1339,7 @@ function smash(e) {
   if (rush && !rush.done && ++rush.killed >= rush.total) {
     rush.done = true;
     const rp = 150000 * st.mult;
-    addScore(rp); st.mult += 1;
+    addScore(rp, 'smash'); st.mult += 1;
     st.maxMult = Math.max(st.maxMult, st.mult);
     if (mode === 'play') banner('RUSH CLEAR!!', `${rush.total} WIPED OUT · +${fmtShort(rp)}`, '#ff4060');
     wave(p.x, p.y, '#ffcf2b', 1800, 16); flash('#ffcf2b', 0.3);
@@ -1334,7 +1371,7 @@ function die(reason = 'SMASHED') {
   banner(dt1, dt2, reason === 'CONSUMED' ? '#b02bff' : '#ff2b55');
   Sfx.death(); Sfx.silenceWind();
   commitRun();
-  if (ranked) {
+  if (ranked && !window.__dryRun) {
     st.rankResult = Board.add({
       name: Save.data.rankName || 'PLAYER', score: Math.floor(st.score), dist: Math.floor(st.dist),
       kmh: Math.round(st.maxSpeed * KMH), skill: skill ? skill.def.id : null,
@@ -3285,6 +3322,8 @@ requestAnimationFrame(frame);
 // 디버그/확장용
 window.MochiRush = {
   get state() { return { mode, p, st, skill, pred, world, mods, roulette }; },
+  // 밸런스 테스트용: 랭킹전 조건(Lv1)으로 특정 스킬 판 시작
+  startRanked(id) { rankSkill = id; startGame(true); },
   useSkill,
   hold(v) { keyHold = v; },
   sim(sec, fn) { for (let i = 0; i < sec * 60; i++) { if (fn) fn(); tick(1 / 60); } render(1 / 60); },

@@ -22,7 +22,7 @@ const SKILLS = [
     icon: '🚀',
     color: '#ff2bd6',
     price: 0,
-    desc: '폭발적인 급가속! 발동 중에는 속도와 상관없이 모든 적을 뚫고 지나간다.',
+    desc: '폭발적인 급가속! 발동 중에는 모든 적을 뚫고 지나가고 착지 실패로도 전복하지 않으며, 뒤쫓아 오는 VOID를 밀어낸다.',
     upgrades: {
       power: { label: '출력', max: 5, cost: [0, 60, 160, 380, 800] },
       cooldown: { label: '쿨타임', max: 5, cost: [0, 50, 140, 320, 700] },
@@ -30,18 +30,20 @@ const SKILLS = [
     stats(lv) {
       const P = lv.power || 1, C = lv.cooldown || 1;
       return {
-        duration: 0.9 + 0.15 * (P - 1),
-        impulse: 750 + 140 * (P - 1),
-        accel: 4400 + 700 * (P - 1),
-        cooldown: Math.max(3.5, 9 - 1.25 * (C - 1)),
+        duration: 1.0 + 0.15 * (P - 1),
+        impulse: 850 + 140 * (P - 1),
+        accel: 4000 + 650 * (P - 1),
+        voidPush: 650 + 120 * (P - 1),      // VOID를 이만큼(px) 뒤로 밀어냄
+        cooldown: 8.5 - 1.0 * (C - 1),          // 8.5 ~ 4.5초
       };
     },
     statText(lv) {
       const s = this.stats(lv);
-      return `가속 +${Math.round(s.impulse * 0.12)}km/h · 지속 ${s.duration.toFixed(2)}초 · 쿨타임 ${s.cooldown.toFixed(1)}초`;
+      return `가속 +${Math.round(s.impulse * 0.12)}km/h · 지속 ${s.duration.toFixed(2)}초 · VOID ${Math.round(s.voidPush / 30)}m 밀어냄 · 쿨타임 ${s.cooldown.toFixed(1)}초`;
     },
     activate(g, s) {
       g.addSpeed(s.impulse);
+      g.pushVoid(s.voidPush);
       g.fx.nitroStart();
     },
     update(g, s, dt) {
@@ -59,7 +61,7 @@ const SKILLS = [
     icon: '💰',
     color: '#ffc21a',
     price: 250,
-    desc: '7초 동안 세상이 황금빛으로! 앞길에 진짜 코인이 비처럼 쏟아지고(자석 범위 확대), 코인도 계속 들어온다. 속도도 살짝 오른다.',
+    desc: '7초 동안 세상이 황금빛으로! 앞길에 코인이 비처럼 쏟아지고(자석 범위 확대), 코인을 먹을 때마다 가속하며 점수 배율이 오른다.',
     upgrades: {
       income: { label: '수익', max: 5, cost: [0, 120, 300, 600, 1200] },
       cooldown: { label: '쿨타임', max: 5, cost: [0, 100, 250, 500, 1000] },
@@ -72,12 +74,20 @@ const SKILLS = [
         dropsPerSec: 4 + 1 * (I - 1),       // 맵에 떨어지는 코인: 1회 약 28 ~ 56개
         impulse: 260,
         accel: 650,
-        cooldown: 26 - 3 * (C - 1),
+        coinBoost: 70,                      // 발동 중 코인 1개 먹을 때마다 순간 가속(px/s)
+        multPerCoin: 0.3 + 0.04 * (I - 1),  // 발동 중 코인 1개마다 점수 배율 +
+        cooldown: 20 - 2.5 * (C - 1),
       };
     },
     statText(lv) {
       const s = this.stats(lv);
-      return `7초간 자동 코인 ${Math.round(s.coinsPerSec * s.duration)}개 + 맵에 코인 ${Math.round(s.dropsPerSec * s.duration)}개 · 쿨타임 ${s.cooldown}초`;
+      return `7초간 자동 코인 ${Math.round(s.coinsPerSec * s.duration)}개 + 맵에 코인 ${Math.round(s.dropsPerSec * s.duration)}개 · 코인마다 가속 +${Math.round(s.coinBoost * 0.12)}km/h & 배율 +${s.multPerCoin.toFixed(2)} · 쿨타임 ${s.cooldown}초`;
+    },
+    // 발동 중 맵의 코인을 먹을 때마다 가속 (자동 지급 코인은 제외)
+    onCoin(g, s, v) {
+      g.addSpeed(s.coinBoost * Math.min(v, 3));
+      g.addMult(s.multPerCoin * Math.min(v, 3));
+      g.fx.goldCoinBoost();
     },
     activate(g, s) {
       s.acc = 0;
@@ -110,21 +120,23 @@ const SKILLS = [
     },
     stats(lv) {
       const A = lv.amp || 1, C = lv.cooldown || 1;
-      return { duration: 0.6, cooldown: 8 - 0.75 * (C - 1), amp: 1 + 0.15 * (A - 1), stacks: 0 };
+      return { duration: 0.6, cooldown: 8 - 0.75 * (C - 1), amp: 1 + 0.15 * (A - 1), stacks: 0, maxStacks: 8 };
     },
     // n 스택일 때의 효과. 스택이 오를수록 한 칸당 상승폭도 커진다 (제곱항)
     effect(n, s) {
-      const thrust = 1 + (0.12 * n + 0.02 * n * n) * s.amp;
-      const drag = 1 / (1 + 0.1 * n * s.amp);
-      const limitKm = Math.round(8 * n + 2 * n * n);
+      const thrust = 1 + (0.06 * n + 0.005 * n * n) * s.amp;
+      const drag = 1 / (1 + 0.04 * n * s.amp);
+      const limitKm = Math.round(8 * n + 1.5 * n * n);
       const speedPct = Math.round((Math.sqrt(thrust / drag) - 1) * 100);
       return { thrust, drag, limitKm, speedPct };
     },
     statText(lv) {
       const s = this.stats(lv), e1 = this.effect(1, s), e5 = this.effect(5, s);
-      return `1스택: 속도 +${e1.speedPct}% · 기준 +${e1.limitKm}km/h → 5스택: 속도 +${e5.speedPct}% · 기준 +${e5.limitKm}km/h · 쿨타임 ${s.cooldown}초`;
+      const e8 = this.effect(s.maxStacks, s);
+      return `1스택: 속도 +${e1.speedPct}% · 기준 +${e1.limitKm}km/h → ${s.maxStacks}스택(최대): 속도 +${e8.speedPct}% · 기준 +${e8.limitKm}km/h · 쿨타임 ${s.cooldown}초`;
     },
     activate(g, s) {
+      if (s.stacks >= s.maxStacks) { g.addSpeed(300); g.fx.overdriveMax(); return; } // 최대 스택: 가속만
       s.stacks++;
       const e = this.effect(s.stacks, s);
       g.mods.thrust = e.thrust;
@@ -146,7 +158,7 @@ const SKILLS = [
     icon: '🌈',
     color: '#4fe8ff',
     price: 600,
-    desc: '높이 튕겨 올라 완전 수평의 하늘길을 달린다! 길 위엔 적이 쫙 깔려 있고, 끊김 없이 부술수록 콤보 점수가 폭발한다. 속도 버프와 부스터 발판이 있지만 LIMIT 미만으로 부딪히면 끝. 끝에선 떨어지며 PERFECT 착지를 노려라.',
+    desc: '높이 튕겨 올라 완전 수평의 하늘길을 달린다! 길 위엔 적이 쫙 깔려 있고, 끊김 없이 부술수록 콤보 점수가 오른다. 속도 버프와 부스터 발판이 있지만 LIMIT 미만으로 부딪히면 끝. 끝에서 떨어질 때 PERFECT 착지하면 콤보만큼 배율 보너스!',
     upgrades: {
       length: { label: '길이', max: 5, cost: [0, 180, 420, 850, 1700] },
       cooldown: { label: '쿨타임', max: 5, cost: [0, 150, 360, 720, 1450] },
@@ -158,10 +170,10 @@ const SKILLS = [
         cooldown: 22 - 2.5 * (C - 1),        // 22 ~ 12초
         gap: 230 - 10 * (L - 1),             // 적 간격(px): 길이 강화 시 더 촘촘
         padEvery: 1300,                      // 부스터 발판 간격(px)
-        padBoost: 500,                       // 부스터 발판 1개당 가속 (일반 발판 800)
-        accel: 900,                          // 하늘길 위 추진력 버프
-        comboStep: 0.5,                      // 연속 격파 1마리당 +0.5배
-        comboMax: 10,                        // 콤보 배율 상한
+        padBoost: 700,                       // 부스터 발판 1개당 가속 (일반 발판 800)
+        accel: 1300,                         // 하늘길 위 추진력 버프
+        comboStep: 0.1,                      // 연속 격파 1마리당 +0.1배
+        comboMax: 3,                         // 콤보 배율 상한
         comboWindow: 1.2,                    // 이 시간 안에 다음 적을 부숴야 콤보 유지
       };
     },
