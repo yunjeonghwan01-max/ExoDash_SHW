@@ -123,6 +123,7 @@ const Sfx = (() => {
     },
     ring() { tone(1200, 0.16, 'sine', 0.12, 2000); tone(1800, 0.2, 'triangle', 0.06, null, 0.05); },
     fever() { [0, 3, 7, 10, 12, 15, 19, 24].forEach((s, i) => tone(392 * Math.pow(2, s / 12), 0.16, 'square', 0.07, null, i * 0.05)); },
+    heartbeat() { tone(62, 0.12, 'sine', 0.38, 40); tone(55, 0.14, 'sine', 0.3, 35, 0.15); },
     milestone() { [0, 7, 12].forEach((s, i) => tone(784 * Math.pow(2, s / 12), 0.2, 'triangle', 0.1, null, i * 0.06)); },
     boom() { noise(0.5, 0.35, 900, 'lowpass', 120); tone(60, 0.4, 'sine', 0.3, 30); },
     death() { tone(420, 0.9, 'sawtooth', 0.18, 40); noise(0.7, 0.45, 900, 'lowpass', 90); },

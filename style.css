@@ -178,6 +178,40 @@ h2.big { font-family: 'Bungee', sans-serif; font-size: 52px; margin-bottom: 12px
 .over-grid b { font-weight: normal; font-size: 18px; }
 .over-best { color: #b9a6ff; margin-bottom: 8px; font-size: 16px; }
 
+/* ---------- daily missions (menu) ---------- */
+.missions { margin: 0 0 6px; padding: 10px 12px; border-radius: 16px; background: rgba(0,0,0,.35); border: 2px solid rgba(182,255,43,.25); text-align: left; }
+.missions-head { font-family: 'Bungee', sans-serif; font-size: 13px; color: #b6ff2b; letter-spacing: 1px; margin-bottom: 6px; }
+.missions-head small { font-family: 'Malgun Gothic', sans-serif; font-size: 11px; color: #b9a6ff; letter-spacing: 0; margin-left: 6px; }
+.mission { display: flex; align-items: center; gap: 10px; padding: 5px 0; }
+.mission + .mission { border-top: 1px solid rgba(255,255,255,.08); }
+.m-body { flex: 1; min-width: 0; }
+.m-text { font-size: 15px; }
+.m-body small { font-family: 'Malgun Gothic', sans-serif; font-size: 11px; color: #cbbcff; }
+.m-bar { height: 7px; border-radius: 99px; background: rgba(255,255,255,.12); overflow: hidden; margin: 3px 0 1px; }
+.m-bar i { display: block; height: 100%; background: linear-gradient(90deg, #2bffb4, #b6ff2b); border-radius: 99px; }
+.m-btn {
+  flex: 0 0 auto; padding: 6px 10px; border: 0; border-radius: 12px; cursor: pointer;
+  font-family: 'Black Han Sans', sans-serif; font-size: 13px; color: #1a0630; background: #b6ff2b; box-shadow: 0 3px 0 #4e7a10;
+}
+.m-btn:disabled { background: rgba(255,255,255,.12); color: #ffd84a; box-shadow: none; cursor: default; }
+.mission.done .m-btn { animation: pulse .8s ease-in-out infinite; }
+.mission.claimed { opacity: .55; }
+.mission.claimed .m-btn { color: #b6ff2b; }
+
+/* ---------- game over: next goal ---------- */
+.over-goal { margin: 0 0 8px; padding: 8px 12px; border-radius: 14px; background: rgba(0,0,0,.35); text-align: left; }
+.goal-label { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; color: #e6dcff; }
+.goal-label b { font-family: 'Bungee', sans-serif; font-weight: normal; color: #b6ff2b; }
+.goal-bar { height: 10px; border-radius: 99px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: 5px; }
+.goal-bar i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #2bffb4, #b6ff2b, #ffd84a); transition: width .8s cubic-bezier(.2,.9,.3,1); }
+
+/* ---------- revive ---------- */
+.revive-panel { width: min(420px, 100%); }
+.revive-sub { font-size: 18px; color: #ffd6f6; margin: 4px 0 6px; }
+.revive-timer { height: 8px; border-radius: 99px; background: rgba(255,255,255,.12); overflow: hidden; }
+.revive-timer i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff2b55, #ffcf2b); }
+.revive-have { margin-top: 8px; font-size: 14px; color: #ffd84a; }
+
 /* ---------- HUD buttons ---------- */
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
 .hud-btn {
@@ -204,3 +238,49 @@ h2.big { font-family: 'Bungee', sans-serif; font-size: 52px; margin-bottom: 12px
   --cd: 0; position: absolute; inset: 0; z-index: 2; border-radius: 50%;
   background: conic-gradient(rgba(10,0,25,.72) calc(var(--cd) * 1turn), transparent 0);
 }
+
+/* ---------- ranked / leaderboard ---------- */
+.btn-ranked {
+  background: linear-gradient(90deg, #ffb300, #ffd84a, #fff2a8);
+  box-shadow: 0 6px 0 #8a5a00, 0 0 26px rgba(255,210,60,.55);
+  color: #2a1400; font-family: 'Bungee', 'Black Han Sans', sans-serif; font-size: 24px; padding: 11px 18px;
+}
+.btn-ranked small { font-family: 'Black Han Sans', sans-serif; font-size: 14px; margin-left: 6px; opacity: .8; }
+.ranked-panel { width: min(480px, 100%); }
+.ranked-title { font-family: 'Bungee', sans-serif; font-size: clamp(32px, 9vw, 46px); color: #ffd84a; text-shadow: 0 4px 0 #6a4300, 0 0 24px rgba(255,216,74,.6); }
+.ranked-sub { color: #e6dcff; font-size: 14px; margin: 4px 0 12px; font-family: 'Malgun Gothic', sans-serif; }
+.ranked-label { display: block; text-align: left; font-size: 15px; margin: 10px 0 6px; }
+.rank-name {
+  width: 100%; padding: 12px 14px; border-radius: 14px; border: 3px solid rgba(255,216,74,.5);
+  background: rgba(0,0,0,.4); color: #fff; font-family: 'Bungee', 'Black Han Sans', sans-serif; font-size: 22px; text-align: center;
+  outline: none; user-select: text; -webkit-user-select: text;
+}
+.rank-name:focus { border-color: #ffd84a; box-shadow: 0 0 16px rgba(255,216,74,.5); }
+.rank-skills { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 6px; }
+.rank-skill {
+  --c: #888; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; border-radius: 14px; cursor: pointer;
+  background: rgba(0,0,0,.35); border: 3px solid color-mix(in srgb, var(--c) 40%, transparent); color: #fff;
+}
+.rank-skill span { font-size: 28px; line-height: 1.1; }
+.rank-skill small { font-family: 'Bungee', sans-serif; font-size: 9px; letter-spacing: .5px; }
+.rank-skill.on { border-color: var(--c); box-shadow: 0 0 16px var(--c); background: color-mix(in srgb, var(--c) 25%, rgba(0,0,0,.35)); }
+@media (max-width: 420px) { .rank-skills { grid-template-columns: repeat(2, 1fr); } }
+
+.board { margin: 8px 0; padding: 10px 12px; border-radius: 16px; background: rgba(0,0,0,.35); border: 2px solid rgba(255,216,74,.3); text-align: left; }
+.board-head { font-family: 'Bungee', sans-serif; font-size: 13px; color: #ffd84a; letter-spacing: 1px; margin-bottom: 6px; touch-action: none; }
+.board-list { list-style: none; }
+.board-list li { display: grid; grid-template-columns: 28px 1fr auto auto; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 10px; font-size: 15px; }
+.board-list li + li { border-top: 1px solid rgba(255,255,255,.06); }
+.board-list li.mine { background: rgba(255,216,74,.22); box-shadow: inset 0 0 0 2px #ffd84a; animation: pulse .9s ease-in-out infinite; }
+.board-list li.empty { display: block; color: #cbbcff; font-size: 13px; font-family: 'Malgun Gothic', sans-serif; }
+.b-rank { text-align: center; font-family: 'Bungee', sans-serif; font-size: 14px; color: #cbbcff; }
+.b-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.b-meta { font-family: 'Malgun Gothic', sans-serif; font-size: 11px; color: #b9a6ff; }
+.b-score { font-family: 'Bungee', sans-serif; font-size: 15px; color: #ffd84a; text-align: right; }
+@media (max-width: 420px) { .b-meta { display: none; } .board-list li { grid-template-columns: 28px 1fr auto; } }
+
+.over-reason { color: #ffd6f6; font-size: 15px; margin: -2px 0 6px; }
+.over-rank { font-family: 'Bungee', sans-serif; font-size: 28px; color: #ffd84a; margin: 2px 0 4px; }
+.over-rank b { font-weight: normal; font-size: 44px; }
+.over-rank small { display: block; font-family: 'Black Han Sans', sans-serif; font-size: 14px; color: #cbbcff; }
+.over-rank.first { animation: pulse .7s ease-in-out infinite; text-shadow: 0 0 22px rgba(255,216,74,.9); }

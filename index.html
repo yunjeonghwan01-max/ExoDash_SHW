@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Bungee&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -32,15 +32,26 @@
       <div><small>BEST</small><b id="menuBest">0</b></div>
       <div><small>COIN</small><b class="coin-text">🪙 <span id="menuCoins">0</span></b></div>
     </div>
+    <div class="missions">
+      <div class="missions-head">DAILY MISSION <small>매일 자정에 새로고침</small></div>
+      <div id="menuMissions"></div>
+    </div>
     <button id="btnPlay" class="btn btn-play">PLAY</button>
+    <button id="btnRanked" class="btn btn-ranked">🏆 RANKED <small>전시회 랭킹전</small></button>
     <button id="btnSkills" class="btn btn-skill">
       <small>장착 스킬 [E]</small>
       <span id="menuSkill">🚀 NITRO BURST</span>
     </button>
     <button id="btnCustom" class="btn btn-custom">🎨 꾸미기</button>
+    <div class="board mini">
+      <div class="board-head">🏆 RANKING TOP 5</div>
+      <ol id="menuBoard" class="board-list"></ol>
+    </div>
     <div class="howto">
       <div><b>꾹 누르기</b> 앞으로 가속</div>
       <div><b>공중에서 꾹 → 착지 직전에 떼기</b> PERFECT! 속도 & 점수 폭발</div>
+      <div><b class="red">⚠ 큰 점프에서 착지까지 누르고 있으면</b> 전복 (WIPEOUT)</div>
+      <div><b class="red">◀ 뒤에서 VOID가 쫓아옴</b> 점점 빨라짐, 잡히면 끝</div>
       <div><b>E / 스킬 버튼</b> 장착한 스킬 발동</div>
       <div><b class="red">▲ 빨간 적</b> 속도 기준 이상이면 박살, 미만이면 게임오버</div>
     </div>
@@ -90,10 +101,38 @@
   </div>
 </div>
 
+<!-- 랭크 모드 시작 -->
+<div id="ranked" class="screen hidden">
+  <div class="panel ranked-panel">
+    <h2 class="ranked-title">🏆 RANKED</h2>
+    <div class="ranked-sub">모두 같은 조건(스킬 Lv1 · 부활 없음)으로 겨루는 랭킹전</div>
+    <label class="ranked-label" for="rankName">이름 (최대 8자)</label>
+    <input id="rankName" class="rank-name" maxlength="8" autocomplete="off" spellcheck="false" placeholder="PLAYER">
+    <div class="ranked-label">스킬 선택</div>
+    <div id="rankSkills" class="rank-skills"></div>
+    <button id="btnRankStart" class="btn btn-play">START</button>
+    <button id="btnRankBack" class="btn-mini">돌아가기</button>
+  </div>
+</div>
+
+<!-- 부활 -->
+<div id="revive" class="screen hidden">
+  <div class="panel revive-panel">
+    <h2 class="crash">CRASH!</h2>
+    <div class="revive-sub">CONTINUE?</div>
+    <button id="btnRevive" class="btn btn-play">REVIVE 🪙 <span id="reviveCost">60</span></button>
+    <div class="revive-timer"><i id="reviveBar"></i></div>
+    <div class="revive-have">YOU HAVE 🪙 <span id="reviveHave">0</span> · ONCE PER RUN</div>
+    <button id="btnReviveNo" class="btn-mini">NO THANKS</button>
+  </div>
+</div>
+
 <!-- 게임오버 -->
 <div id="gameover" class="screen hidden">
   <div class="panel over-panel">
-    <h2 class="crash">CRASH!</h2>
+    <h2 class="crash" id="overTitle">CRASH!</h2>
+    <div class="over-reason" id="overReason"></div>
+    <div id="overRank" class="over-rank hidden"></div>
     <div id="newBest" class="new-best hidden">★ NEW BEST ★</div>
     <div class="over-score" id="overScore">0</div>
     <div class="over-kr" id="overKr"></div>
@@ -106,15 +145,26 @@
       <div><small>획득 코인</small><b id="overCoins" class="coin-text">0</b></div>
     </div>
     <div class="over-best">BEST <span id="overBest">0</span></div>
+    <div id="overBoard" class="board hidden">
+      <div class="board-head">🏆 RANKING TOP 10</div>
+      <ol id="overBoardList" class="board-list"></ol>
+    </div>
+    <div id="overGoal" class="over-goal">
+      <div class="goal-label"><span id="goalText"></span><b id="goalPct"></b></div>
+      <div class="goal-bar"><i id="goalBar"></i></div>
+    </div>
     <button id="btnRetry" class="btn btn-play">RETRY</button>
     <button id="btnMenu" class="btn btn-skill">메뉴 / 스킬 상점으로</button>
   </div>
 </div>
 
 <!-- ?v= 는 캐시 무효화용. JS/CSS 를 바꾸면 숫자를 올려야 이전 파일과 섞이지 않는다 -->
-<script src="js/save.js?v=3"></script>
-<script src="js/audio.js?v=3"></script>
-<script src="js/skills.js?v=3"></script>
-<script src="js/game.js?v=3"></script>
+<script src="js/save.js?v=7"></script>
+<script src="js/audio.js?v=7"></script>
+<script src="js/skills.js?v=7"></script>
+<script src="js/perks.js?v=7"></script>
+<script src="js/missions.js?v=7"></script>
+<script src="js/board.js?v=7"></script>
+<script src="js/game.js?v=7"></script>
 </body>
 </html>

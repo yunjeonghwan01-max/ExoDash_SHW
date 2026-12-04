@@ -7,6 +7,9 @@ const Save = (() => {
       coins: 0,
       totalCoins: 0,
       best: 0,
+      bestDist: 0,       // 최고 거리(m) — 트랙 위 BEST 깃발
+      missions: null,    // { day, list } — missions.js 가 채운다
+      rankName: '',      // 랭킹전에서 마지막으로 쓴 이름
       owned: { nitro: true },
       equipped: 'nitro',
       levels: { nitro: { power: 1, cooldown: 1 } },
