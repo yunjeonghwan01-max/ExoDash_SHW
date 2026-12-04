@@ -7,11 +7,11 @@
 //
 // season: 랭킹 시즌 이름(영문/숫자/_/-). 바꾸면 빈 랭킹으로 새로 시작한다(이전 기록은 DB에 그대로 남음).
 window.FIREBASE_CONFIG = {
-  apiKey: '',
-  authDomain: '',
-  projectId: '',
-  storageBucket: '',
-  messagingSenderId: '',
-  appId: '',
+  apiKey: 'AIzaSyBkTe9S5Ua3IkiZDiOXtEF-TPbCi-J7lbc',
+  authDomain: 'exodash-board.firebaseapp.com',
+  projectId: 'exodash-board',
+  storageBucket: 'exodash-board.firebasestorage.app',
+  messagingSenderId: '786279840397',
+  appId: '1:786279840397:web:cfcf87748d2adf432180c4',
   season: 'expo2026',
 };
