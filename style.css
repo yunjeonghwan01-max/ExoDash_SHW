@@ -268,6 +268,9 @@ h2.big { font-family: 'Bungee', sans-serif; font-size: 52px; margin-bottom: 12px
 
 .board { margin: 8px 0; padding: 10px 12px; border-radius: 16px; background: rgba(0,0,0,.35); border: 2px solid rgba(255,216,74,.3); text-align: left; }
 .board-head { font-family: 'Bungee', sans-serif; font-size: 13px; color: #ffd84a; letter-spacing: 1px; margin-bottom: 6px; touch-action: none; }
+.board-status { float: right; font-family: 'Malgun Gothic', sans-serif; font-size: 11px; letter-spacing: 0; color: #cbbcff; }
+.board-status[data-s="online"] { color: #2bffb4; }
+.board-status[data-s="error"] { color: #ff6b8a; }
 .board-list { list-style: none; }
 .board-list li { display: grid; grid-template-columns: 28px 1fr auto auto; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 10px; font-size: 15px; }
 .board-list li + li { border-top: 1px solid rgba(255,255,255,.06); }

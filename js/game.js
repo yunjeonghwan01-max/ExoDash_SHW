@@ -2992,7 +2992,20 @@ function refreshMenu() {
   $('btnMute').textContent = Save.data.muted ? '🔇 소리 꺼짐' : '🔊 소리 켜짐';
   renderMissions();
   renderBoard($('menuBoard'), 5, null);
+  renderBoardStatus();
 }
+
+// 리더보드 연결 상태 표시 (메뉴/결과 화면의 랭킹 제목 옆)
+function renderBoardStatus() {
+  const txt = { local: '', connecting: '연결 중…', online: '● ONLINE', error: '● OFFLINE' }[Board.status] || '';
+  document.querySelectorAll('.board-status').forEach(el => { el.textContent = txt; el.dataset.s = Board.status; });
+}
+// 온라인 랭킹이 바뀌면(다른 기기 기록 포함) 바로 다시 그린다
+Board.onChange(() => {
+  renderBoardStatus();
+  if (!$('menu').classList.contains('hidden')) renderBoard($('menuBoard'), 5, null);
+  if (goShown && ranked && st.rankResult && !$('gameover').classList.contains('hidden')) renderBoard($('overBoardList'), 10, st.rankResult.entry);
+});
 
 function updateSkillButton() {
   const btn = $('skillBtn');
@@ -3101,7 +3114,7 @@ function renderBoard(el, n, mine) {
   if (!rows.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = '아직 기록이 없어요. 첫 1등이 되어보세요!'; el.appendChild(li); return; }
   rows.forEach((r, i) => {
     const li = document.createElement('li');
-    if (mine && r === mine) li.className = 'mine';
+    if (mine && (r === mine || (r.cid && r.cid === mine.cid))) li.className = 'mine';
     const def = r.skill ? skillDef(r.skill) : null;
     const rank = document.createElement('span'); rank.className = 'b-rank'; rank.textContent = i < 3 ? ['🥇', '🥈', '🥉'][i] : (i + 1);
     const name = document.createElement('span'); name.className = 'b-name'; name.textContent = (def ? def.icon + ' ' : '') + r.name;
@@ -3142,7 +3155,8 @@ function showGameOver() {
   $('btnMenu').textContent = ranked ? '메뉴로' : '메뉴 / 스킬 상점으로';
   if (ranked && st.rankResult) {
     const rk = st.rankResult.rank;
-    $('overRank').innerHTML = rk <= 10 ? `RANK <b>#${rk}</b>${rk === 1 ? ' 👑' : ''}` : `RANK #${rk} <small>TOP 10까지 ${fmtShort(Board.top(10)[9].score - st.score)}점</small>`;
+    const cut = Board.top(10)[9];
+    $('overRank').innerHTML = rk <= 10 ? `RANK <b>#${rk}</b>${rk === 1 ? ' 👑' : ''}` : `RANK ${rk > 100 ? '100+' : '#' + rk}${cut ? ` <small>TOP 10까지 ${fmtShort(cut.score - st.score)}점</small>` : ''}`;
     $('overRank').classList.toggle('first', rk === 1);
     renderBoard($('overBoardList'), 10, st.rankResult.entry);
   }
@@ -3184,7 +3198,12 @@ $('btnRankBack').onclick = () => { Sfx.ui(); show('menu'); };
   const cancel = () => { clearTimeout(timer); timer = null; };
   head.addEventListener('pointerdown', () => {
     cancel();
-    timer = setTimeout(() => { timer = null; if (confirm('랭킹을 모두 지울까요? 되돌릴 수 없어요.')) { Board.clear(); refreshMenu(); } }, 3000);
+    timer = setTimeout(() => {
+      timer = null;
+      if (Board.online) { alert(`온라인 랭킹(시즌 "${Board.season}")은 여기서 지울 수 없어요.
+js/firebase-config.js 의 season 값을 바꾸면 새 랭킹이 시작됩니다.`); return; }
+      if (confirm('랭킹을 모두 지울까요? 되돌릴 수 없어요.')) { Board.clear(); refreshMenu(); }
+    }, 3000);
   });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => head.addEventListener(ev, cancel));
 })();

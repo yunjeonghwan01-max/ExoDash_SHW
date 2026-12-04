@@ -1,0 +1,28 @@
+rules_version = '2';
+// BALL RUSH 온라인 리더보드 보안 규칙
+// - 랭킹 컬렉션(board_<시즌>)은 누구나 읽기 가능
+// - 새 기록 추가만 허용하고, 형식·범위를 검사한다
+// - 수정·삭제는 막는다 (지우기는 Firebase 콘솔에서 관리자만)
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{col}/{id} {
+      allow read: if col.matches('board_[A-Za-z0-9_-]+');
+
+      allow create: if col.matches('board_[A-Za-z0-9_-]+')
+        && request.resource.data.keys().hasOnly(['name', 'score', 'dist', 'kmh', 'skill', 'cid', 'date'])
+        && request.resource.data.keys().hasAll(['name', 'score', 'dist', 'kmh', 'cid', 'date'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 8
+        && request.resource.data.score is int
+        && request.resource.data.score >= 0 && request.resource.data.score <= 1000000000000
+        && request.resource.data.dist is int && request.resource.data.dist >= 0
+        && request.resource.data.kmh is int && request.resource.data.kmh >= 0 && request.resource.data.kmh <= 100000
+        && (!('skill' in request.resource.data) || request.resource.data.skill == null
+            || request.resource.data.skill in ['nitro', 'goldrush', 'overdrive', 'skyway'])
+        && request.resource.data.cid is string && request.resource.data.cid.size() <= 32
+        && request.resource.data.date == request.time;
+
+      allow update, delete: if false;
+    }
+  }
+}
