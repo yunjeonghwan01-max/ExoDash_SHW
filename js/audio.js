@@ -1,11 +1,12 @@
-// Web Audio 효과음 + BGM. assets/audio/*.mp3 (ElevenLabs 생성)를 쓰고, 로드 전/실패 시엔 아래 합성음으로 대신한다.
+// Web Audio 합성 효과음 + BGM(assets/audio/bgm.mp3, ElevenLabs 생성).
 const Sfx = (() => {
   let ctx = null, master = null, out = null, windG = null, windF = null, noiseBuf = null, bgmG = null;
-  const SAMPLES = ['coin', 'gem', 'smash', 'perfect', 'great', 'boost', 'goldStart', 'overdrive', 'skyStart', 'skyLand', 'skyCombo', 'ring', 'fever', 'milestone', 'death', 'boom'];
-  const SVOL = { coin: 0.5 };   // 아주 자주 나는 소리는 작게
   const BGM_PLAY = 0.38, BGM_IDLE = 0.14;
-  const bufs = {};
-  let bgmOn = false;
+  let bgmOn = false, bgmEl = null;
+  // file:// 로 열면 fetch가 막혀 Web Audio로 디코딩할 수 없다 → BGM은 <audio> 요소로 재생
+  const FILE = location.protocol === 'file:';
+  const url = n => `assets/audio/${n}.mp3?v=4`;
+  const bgmVol = () => muted ? 0 : VOL * (bgmOn ? BGM_PLAY : BGM_IDLE);
   let muted = false;
   const VOL = 0.55;
 
@@ -33,21 +34,12 @@ const Sfx = (() => {
     src.start();
 
     // 파일을 바꾸면 v를 올려 브라우저 캐시를 무효화
-    const load = n => fetch(`assets/audio/${n}.mp3?v=2`).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b));
-    for (const n of SAMPLES) load(n).then(d => { bufs[n] = d; }).catch(() => {});
+    const load = n => fetch(url(n)).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b));
     // BGM은 컴프레서를 거치지 않게 master에 직접 (효과음에 눌려 출렁이지 않도록)
     bgmG = ctx.createGain(); bgmG.gain.value = bgmOn ? BGM_PLAY : BGM_IDLE;
     bgmG.connect(master);
-    load('bgm').then(d => { const s = ctx.createBufferSource(); s.buffer = d; s.loop = true; s.connect(bgmG); s.start(); }).catch(() => {});
-  }
-
-  function play(n, rate = 1) {
-    const b = ctx && bufs[n];
-    if (!b) return false;
-    const s = ctx.createBufferSource(), g = ctx.createGain();
-    s.buffer = b; s.playbackRate.value = rate; g.gain.value = SVOL[n] || 1;
-    s.connect(g); g.connect(out); s.start();
-    return true;
+    if (FILE) { bgmEl = new Audio(url('bgm')); bgmEl.loop = true; bgmEl.volume = bgmVol(); bgmEl.play().catch(() => {}); }
+    else load('bgm').then(d => { const s = ctx.createBufferSource(); s.buffer = d; s.loop = true; s.connect(bgmG); s.start(); }).catch(() => {});
   }
 
   function tone(f, dur, type = 'sine', vol = 0.2, f2 = null, delay = 0) {
@@ -80,9 +72,9 @@ const Sfx = (() => {
   const api = {
     init,
     // 플레이 중엔 크게, 메뉴/사망/일시정지 땐 작게
-    bgm(on) { bgmOn = on; if (bgmG) bgmG.gain.setTargetAtTime(on ? BGM_PLAY : BGM_IDLE, ctx.currentTime, 0.3); },
+    bgm(on) { bgmOn = on; if (bgmEl) bgmEl.volume = bgmVol(); if (bgmG) bgmG.gain.setTargetAtTime(on ? BGM_PLAY : BGM_IDLE, ctx.currentTime, 0.3); },
     get muted() { return muted; },
-    setMuted(m) { muted = m; if (master) master.gain.value = m ? 0 : VOL; },
+    setMuted(m) { muted = m; if (master) master.gain.value = m ? 0 : VOL; if (bgmEl) bgmEl.volume = bgmVol(); },
     wind(s) {
       if (!ctx) return;
       const t = ctx.currentTime;
@@ -155,16 +147,5 @@ const Sfx = (() => {
     deny() { tone(180, 0.15, 'square', 0.07, 120); },
   };
 
-  // 샘플이 있으면 샘플, 없으면 합성음. 연속 콤보는 재생 속도로 음을 올린다
-  const RATE = {
-    coin: c => Math.pow(2, (c % 15) / 24),
-    perfect: s => Math.pow(2, Math.min(s, 9) / 24),
-    overdrive: n => 1 + Math.min(n, 8) * 0.03,
-    skyCombo: n => Math.pow(2, Math.min(n, 24) / 48),
-  };
-  for (const n of SAMPLES) {
-    const synth = api[n];
-    api[n] = (...a) => { if (!play(n, RATE[n] ? RATE[n](...a) : 1)) synth(...a); };
-  }
   return api;
 })();
