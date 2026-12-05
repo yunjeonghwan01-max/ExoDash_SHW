@@ -1695,7 +1695,7 @@ function render(rdt) {
   drawRings(vb);
   drawCoins(vb);
   drawEnemies(vb);
-  if (p.alive) { drawTrail(sp); drawWind(sp); drawCue(); drawBall(sp); if (p.shieldT > 0) drawShield(); }
+  if (p.alive) { drawTrail(sp); drawWind(sp); drawBall(sp); drawCue(); if (p.shieldT > 0) drawShield(); }
   drawParticles();
   drawWaves();
   drawVoid(vb);
@@ -2246,8 +2246,10 @@ function drawWind(sp) {
   ctx.restore();
 }
 
+// 착지 타이밍 원이 떠 있는 중인가 (이때는 구체 오라를 줄여 원이 묻히지 않게)
+const cueVisible = () => mode === 'play' && pred && p.airHeld && p.holding && p.airTime >= 0.12;
 function drawCue() {
-  if (mode !== 'play' || !pred || !p.airHeld || !p.holding || p.airTime < 0.12) return;
+  if (!cueVisible()) return;
   const t = pred.t;
   const col = t <= PERFECT_WIN ? '#3dff7a' : t <= GREAT_WIN ? '#ffe14a' : 'rgba(255,255,255,0.85)';
   ctx.save();
@@ -2260,8 +2262,10 @@ function drawCue() {
   ctx.setLineDash([10, 10]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.5)';
   ctx.beginPath(); ctx.arc(p.x, p.y, R * 1.35, 0, TAU); ctx.stroke();
   ctx.setLineDash([]);
-  ctx.lineWidth = t <= PERFECT_WIN ? 9 : 5; ctx.strokeStyle = col;
-  ctx.beginPath(); ctx.arc(p.x, p.y, R * 1.35 + Math.min(t, 1.4) * 170, 0, TAU); ctx.stroke();
+  const lw = t <= PERFECT_WIN ? 9 : 5;
+  ctx.beginPath(); ctx.arc(p.x, p.y, R * 1.35 + Math.min(t, 1.4) * 170, 0, TAU);
+  ctx.lineWidth = lw + 5; ctx.strokeStyle = 'rgba(20,0,40,0.75)'; ctx.stroke(); // 진한 외곽선: 밝은 배경·오라 위에서도 또렷하게
+  ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke();
   // 큰 점프: 계속 누르고 있으면 전복한다는 경고
   if (p.airTime + t >= BIG_AIR && t > PERFECT_WIN && Math.sin(time * 20) > 0) {
     ctx.font = `26px ${F_NUM}`; ctx.textAlign = 'center';
@@ -2315,18 +2319,19 @@ function drawBall(sp) {
   p.auraHue = turn(p.auraHue, stateHue == null ? hue : stateHue, 0.15);
   const auraHue = (p.auraHue + 360) % 360;
 
-  const spk = coreSpk(sp), sp2 = spk * spk;
+  const cue = cueVisible();
+  const spk = coreSpk(sp), sp2 = spk * spk, auraK = cue ? 0.5 : 1;
   const pulse = Math.sin(time * (5 + sp2 * 30));
 
   ctx.save();
   // 오라 (상태 색): 빠를수록 크고 진하게, 거칠게 맥동
   ctx.globalCompositeOperation = 'lighter';
-  const ar = R * (2.1 + spk * 1.8 + boostVis * 0.8 + (p.breaker ? 0.4 : 0)) * (1 + pulse * 0.08 * spk);
+  const ar = R * (2.1 + spk * 1.8 * auraK + boostVis * 0.8 + (p.breaker ? 0.4 : 0)) * (1 + pulse * 0.08 * spk * auraK);
   const ag = ctx.createRadialGradient(p.x, p.y, R * 0.6, p.x, p.y, ar);
-  ag.addColorStop(0, `hsla(${auraHue},100%,60%,${(p.breaker ? 0.55 : 0.3) + 0.35 * sp2})`); ag.addColorStop(1, `hsla(${auraHue},100%,60%,0)`);
+  ag.addColorStop(0, `hsla(${auraHue},100%,60%,${((p.breaker ? 0.55 : 0.3) + 0.35 * sp2) * auraK})`); ag.addColorStop(1, `hsla(${auraHue},100%,60%,0)`);
   ctx.fillStyle = ag; ctx.beginPath(); ctx.arc(p.x, p.y, ar, 0, TAU); ctx.fill();
   // 속도 파동: 공에서 퍼져 나가는 링. 빠를수록 자주, 크게, 진하게
-  if (spk > 0.2) {
+  if (spk > 0.2 && !cue) { // 타이밍 원과 헷갈리지 않게, 원이 떠 있을 땐 끈다
     ctx.lineWidth = 3;
     for (let j = 0; j < 3; j++) {
       const ph = (time * (0.8 + spk * 2.5) + j / 3) % 1;
