@@ -76,6 +76,13 @@ canvas#game { position: fixed; inset: 0; display: block; touch-action: none; cur
   margin-top: 12px; padding: 7px 14px; border-radius: 999px; border: 2px solid rgba(255,255,255,.2);
   background: rgba(0,0,0,.3); color: #fff; font-family: inherit; font-size: 14px; cursor: pointer;
 }
+.shuffle-btn { display: block; margin: 0 auto 4px; }
+.shuffle-btn.on {
+  border-color: #fff; background: linear-gradient(90deg, #ff2bd6, #ffcf2b, #2bffb4, #2bf0ff, #b98bff, #ff2bd6);
+  background-size: 200% 100%; animation: shuffleFlow 3s linear infinite; text-shadow: 0 1px 2px rgba(0,0,0,.6);
+}
+@keyframes shuffleFlow { to { background-position: 200% 0; } }
+.shuffle-hint { font-size: 12px; opacity: .7; text-align: center; font-family: 'Malgun Gothic', sans-serif; }
 
 .howto { margin-top: 12px; text-align: left; font-family: 'Malgun Gothic', sans-serif; font-size: 13px; line-height: 1.55; color: #e6dcff; }
 .howto b { color: #fff; font-family: 'Black Han Sans', sans-serif; font-weight: normal; margin-right: 6px; }

@@ -14,7 +14,7 @@ const Save = (() => {
       equipped: 'nitro',
       levels: { nitro: { power: 1, cooldown: 1 } },
       muted: false,
-      look: { ball: 322, sky: 250 }, // 꾸미기: 구체 색 hue, 배경 핵심 색 hue
+      look: { ball: 322, sky: 250, shuffle: false }, // 꾸미기: 구체 색 hue, 배경 핵심 색 hue, Shuffle Mode
     };
   }
 

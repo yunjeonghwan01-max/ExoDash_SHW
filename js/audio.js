@@ -1,6 +1,11 @@
-// Web Audio 합성 효과음 (외부 파일 없음)
+// Web Audio 효과음 + BGM. assets/audio/*.mp3 (ElevenLabs 생성)를 쓰고, 로드 전/실패 시엔 아래 합성음으로 대신한다.
 const Sfx = (() => {
-  let ctx = null, master = null, out = null, windG = null, windF = null, noiseBuf = null;
+  let ctx = null, master = null, out = null, windG = null, windF = null, noiseBuf = null, bgmG = null;
+  const SAMPLES = ['coin', 'gem', 'smash', 'perfect', 'great', 'boost', 'goldStart', 'overdrive', 'skyStart', 'skyLand', 'skyCombo', 'ring', 'fever', 'milestone', 'death', 'boom'];
+  const SVOL = { coin: 0.5 };   // 아주 자주 나는 소리는 작게
+  const BGM_PLAY = 0.38, BGM_IDLE = 0.14;
+  const bufs = {};
+  let bgmOn = false;
   let muted = false;
   const VOL = 0.55;
 
@@ -26,6 +31,23 @@ const Sfx = (() => {
     windG = ctx.createGain(); windG.gain.value = 0;
     src.connect(windF); windF.connect(windG); windG.connect(out);
     src.start();
+
+    // 파일을 바꾸면 v를 올려 브라우저 캐시를 무효화
+    const load = n => fetch(`assets/audio/${n}.mp3?v=2`).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b));
+    for (const n of SAMPLES) load(n).then(d => { bufs[n] = d; }).catch(() => {});
+    // BGM은 컴프레서를 거치지 않게 master에 직접 (효과음에 눌려 출렁이지 않도록)
+    bgmG = ctx.createGain(); bgmG.gain.value = bgmOn ? BGM_PLAY : BGM_IDLE;
+    bgmG.connect(master);
+    load('bgm').then(d => { const s = ctx.createBufferSource(); s.buffer = d; s.loop = true; s.connect(bgmG); s.start(); }).catch(() => {});
+  }
+
+  function play(n, rate = 1) {
+    const b = ctx && bufs[n];
+    if (!b) return false;
+    const s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = b; s.playbackRate.value = rate; g.gain.value = SVOL[n] || 1;
+    s.connect(g); g.connect(out); s.start();
+    return true;
   }
 
   function tone(f, dur, type = 'sine', vol = 0.2, f2 = null, delay = 0) {
@@ -55,8 +77,10 @@ const Sfx = (() => {
     s.start(t, Math.random()); s.stop(t + dur + 0.05);
   }
 
-  return {
+  const api = {
     init,
+    // 플레이 중엔 크게, 메뉴/사망/일시정지 땐 작게
+    bgm(on) { bgmOn = on; if (bgmG) bgmG.gain.setTargetAtTime(on ? BGM_PLAY : BGM_IDLE, ctx.currentTime, 0.3); },
     get muted() { return muted; },
     setMuted(m) { muted = m; if (master) master.gain.value = m ? 0 : VOL; },
     wind(s) {
@@ -130,4 +154,17 @@ const Sfx = (() => {
     ui() { tone(700, 0.06, 'square', 0.05); tone(1050, 0.08, 'square', 0.04, null, 0.04); },
     deny() { tone(180, 0.15, 'square', 0.07, 120); },
   };
+
+  // 샘플이 있으면 샘플, 없으면 합성음. 연속 콤보는 재생 속도로 음을 올린다
+  const RATE = {
+    coin: c => Math.pow(2, (c % 15) / 24),
+    perfect: s => Math.pow(2, Math.min(s, 9) / 24),
+    overdrive: n => 1 + Math.min(n, 8) * 0.03,
+    skyCombo: n => Math.pow(2, Math.min(n, 24) / 48),
+  };
+  for (const n of SAMPLES) {
+    const synth = api[n];
+    api[n] = (...a) => { if (!play(n, RATE[n] ? RATE[n](...a) : 1)) synth(...a); };
+  }
+  return api;
 })();

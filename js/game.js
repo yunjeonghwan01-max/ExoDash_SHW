@@ -530,7 +530,7 @@ function newRun(demo) {
   p = {
     x: START_X, y, vx: 250, vy: 0, grounded: true, airTime: 0, nx: 0, ny: -1, tx: 1, ty: 0,
     rot: 0, spin: 0, charge: 0, airHeld: false, releaseT: -1, lowGravT: 0, noSnapT: 0,
-    alive: true, breaker: false, wasBreaker: false, eyeHappy: 0, blinkT: 2, holding: false, hue: Save.data.look.ball,
+    alive: true, breaker: false, wasBreaker: false, eyeHappy: 0, blinkT: 2, holding: false, hue: lookHue('ball'),
   };
   jelly = new Jelly(24);
   st = {
@@ -1369,7 +1369,7 @@ function die(reason = 'SMASHED') {
   shake = 30; flash('#ff1a3a', 0.6);
   const [dt1, dt2] = DEATH_TEXT[reason]();
   banner(dt1, dt2, reason === 'CONSUMED' ? '#b02bff' : '#ff2b55');
-  Sfx.death(); Sfx.silenceWind();
+  Sfx.death(); Sfx.silenceWind(); Sfx.bgm(false);
   commitRun();
   if (ranked && !window.__dryRun) {
     st.rankResult = Board.add({
@@ -1402,6 +1402,7 @@ function doRevive() {
   st.revives++;
   show(null); $('hud').classList.remove('hidden');
   p.alive = true; mode = 'play'; deathT = 0; reviveShown = false;
+  Sfx.bgm(true);
   p.shieldT = 2.5;
   // 앞쪽 적을 치우고 다시 달릴 속도를 준다
   for (const e of world.enemies) if (e.alive && e.x > p.x - 200 && e.x < p.x + 1600) { e.alive = false; e.dead = 0; }
@@ -1668,9 +1669,10 @@ function updateCamera(dt) {
 function render(rdt) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (!p) return;
+  if (Save.data.look.shuffle && !$('custom').classList.contains('hidden')) paintPreview();
   const sp = speed();
   // 배경 핵심 색(꾸미기)을 중심으로 천천히 ±20 흔들린다. 하늘·산·트랙 색이 모두 이 hue 에서 나온다
-  const hue = ((Save.data.look.sky + st.biomeHue + Math.sin(time * 0.05 + st.dist * 0.0004) * 20 + (st.feverT > 0 ? Math.sin(time * 3) * 20 : 0)) % 360 + 360) % 360;
+  const hue = ((lookHue('sky') + st.biomeHue + Math.sin(time * 0.05 + st.dist * 0.0004) * 20 + (st.feverT > 0 ? Math.sin(time * 3) * 20 : 0)) % 360 + 360) % 360;
   drawSky(hue);
   if (st.biomeDark > 0.01) { ctx.fillStyle = `rgba(16,0,40,${st.biomeDark.toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
   drawParallax(hue);
@@ -2133,6 +2135,8 @@ function drawEnemies(vb) {
   }
 }
 
+// 공 속도 → 0~1 연출 강도 (코어·오라·트레일 공용)
+const coreSpk = sp => clamp((sp - 300) / 3200, 0, 1);
 function drawTrail(sp) {
   const n = trail.length / 2;
   if (n < 2) return;
@@ -2141,12 +2145,19 @@ function drawTrail(sp) {
   ctx.lineCap = 'round';
   const a = clamp((sp - 200) / 1400, 0.15, 1) * (st.feverT > 0 ? 1.3 : 1);
   const fl = flameStyle(mods.orbs);
+  const spk = coreSpk(sp);
   if (fl) drawFlameTrail(n, fl);
   else for (let i = 1; i < n; i++) {
     const k = i / n;
-    ctx.strokeStyle = `hsla(${(p.hue + 360 + k * 30) % 360},100%,65%,${Math.min(1, k * 0.5 * a)})`;
-    ctx.lineWidth = R * 1.8 * k;
+    ctx.strokeStyle = `hsla(${(p.hue + 360 + k * 30) % 360},100%,65%,${Math.min(1, k * (0.5 + 0.4 * spk) * a)})`;
+    ctx.lineWidth = R * (1.8 + 1.4 * spk) * k;
     ctx.beginPath(); ctx.moveTo(trail[(i - 1) * 2], trail[(i - 1) * 2 + 1]); ctx.lineTo(trail[i * 2], trail[i * 2 + 1]); ctx.stroke();
+    // 고속: 트레일 가운데 하얗게 달아오른 심지
+    if (spk > 0.3) {
+      ctx.strokeStyle = `rgba(255,255,255,${k * 0.8 * (spk - 0.3) / 0.7})`;
+      ctx.lineWidth = R * 0.6 * k * spk;
+      ctx.stroke();
+    }
   }
   // 잔상 (색수차)
   if (sp > breakSpeed() * 0.9 || boostVis > 0.2) {
@@ -2281,7 +2292,7 @@ function drawBall(sp) {
   const T = world.terrain, n = jelly.n;
   const pts = new Array(n * 2);
   for (let i = 0; i < n; i++) {
-    const rr = R * jelly.r[i];
+    const rr = R * (1 + (jelly.r[i] - 1) * 0.5); // 말랑함은 절반만: 매끈한 구체로 보이게
     const x = p.x + jelly.cs[i] * rr;
     let y = p.y + jelly.sn[i] * rr;
     if (p.grounded) { const gh = T.heightAt(x) - 1; if (y > gh) y = gh; }
@@ -2297,20 +2308,32 @@ function drawBall(sp) {
   const fever = st.feverT > 0;
   // 몸통 색은 항상 꾸미기에서 고른 구체 색. BREAK/FEVER/GOLD 상태는 오라·테두리 색으로만 알린다
   const turn = (a, b, k) => a + ((((b - a) % 360) + 540) % 360 - 180) * k;
-  p.hue = turn(p.hue, Save.data.look.ball, 0.15);
+  p.hue = turn(p.hue, lookHue('ball'), 0.15);
   const hue = (p.hue + 360) % 360;
   const stateHue = GOLD() ? 46 : fever ? 45 + Math.sin(time * 6) * 15 : p.breaker ? 22 : null;
   if (p.auraHue == null) p.auraHue = hue;
   p.auraHue = turn(p.auraHue, stateHue == null ? hue : stateHue, 0.15);
   const auraHue = (p.auraHue + 360) % 360;
 
+  const spk = coreSpk(sp), sp2 = spk * spk;
+  const pulse = Math.sin(time * (5 + sp2 * 30));
+
   ctx.save();
-  // 오라 (상태 색)
+  // 오라 (상태 색): 빠를수록 크고 진하게, 거칠게 맥동
   ctx.globalCompositeOperation = 'lighter';
-  const ar = R * (2.1 + boostVis * 0.8 + (p.breaker ? 0.4 : 0));
+  const ar = R * (2.1 + spk * 1.8 + boostVis * 0.8 + (p.breaker ? 0.4 : 0)) * (1 + pulse * 0.08 * spk);
   const ag = ctx.createRadialGradient(p.x, p.y, R * 0.6, p.x, p.y, ar);
-  ag.addColorStop(0, `hsla(${auraHue},100%,60%,${p.breaker ? 0.55 : 0.3})`); ag.addColorStop(1, `hsla(${auraHue},100%,60%,0)`);
+  ag.addColorStop(0, `hsla(${auraHue},100%,60%,${(p.breaker ? 0.55 : 0.3) + 0.35 * sp2})`); ag.addColorStop(1, `hsla(${auraHue},100%,60%,0)`);
   ctx.fillStyle = ag; ctx.beginPath(); ctx.arc(p.x, p.y, ar, 0, TAU); ctx.fill();
+  // 속도 파동: 공에서 퍼져 나가는 링. 빠를수록 자주, 크게, 진하게
+  if (spk > 0.2) {
+    ctx.lineWidth = 3;
+    for (let j = 0; j < 3; j++) {
+      const ph = (time * (0.8 + spk * 2.5) + j / 3) % 1;
+      ctx.strokeStyle = `hsla(${auraHue},100%,78%,${(1 - ph) * 0.7 * spk})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, R * (1.15 + ph * (1 + spk * 2)), 0, TAU); ctx.stroke();
+    }
+  }
   // 상태 테두리: BREAK/FEVER/GOLD 중엔 공 바깥에 상태 색 링이 맥동한다
   if (stateHue != null) {
     ctx.strokeStyle = `hsla(${auraHue},100%,62%,${0.75 + 0.25 * Math.sin(time * 14)})`;
@@ -2324,32 +2347,29 @@ function drawBall(sp) {
   }
   ctx.globalCompositeOperation = 'source-over';
 
-  // 몸통 (광택 그라데이션) — 얼굴 없는 그냥 공
-  const bg = ctx.createRadialGradient(p.x - R * 0.35, p.y - R * 0.45, R * 0.08, p.x, p.y, R * 1.35);
-  bg.addColorStop(0, '#ffffff');
-  bg.addColorStop(0.18, `hsl(${hue},100%,86%)`);
-  bg.addColorStop(0.6, `hsl(${hue},95%,62%)`);
-  bg.addColorStop(1, `hsl(${(hue + 20) % 360},90%,34%)`);
-  ctx.fillStyle = bg; ctx.fill(path);
-
-  // 굴러가는 무늬
+  // 에너지 코어 (다른 오브젝트처럼 납작한 색면 + 굵은 외곽선). 속도가 오를수록 핵이 커지고 거칠게 맥동하며 가시가 뻗는다
+  // 몸통: 어두운 바탕 + 왼쪽 위로 밝은 면 (셀 셰이딩)
+  ctx.fillStyle = `hsl(${hue},85%,34%)`; ctx.fill(path);
   ctx.save();
   ctx.clip(path);
-  ctx.fillStyle = `hsla(${(hue + 30) % 360},100%,40%,0.28)`;
-  for (let k = 0; k < 3; k++) {
-    const a = p.rot + k * TAU / 3;
-    ctx.beginPath(); ctx.arc(p.x + Math.cos(a) * R * 0.62, p.y + Math.sin(a) * R * 0.62, R * 0.2, 0, TAU); ctx.fill();
-  }
-  ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = R * 0.18;
-  ctx.beginPath(); ctx.arc(p.x, p.y, R * 0.62, p.rot + 0.5, p.rot + 1.6); ctx.stroke();
+  ctx.fillStyle = `hsl(${hue},95%,58%)`;
+  ctx.beginPath(); ctx.arc(p.x - R * 0.12, p.y - R * 0.12, R * 0.92, 0, TAU); ctx.fill();
+  // 링: 동전처럼 뒤집히며 도는 굵은 흰 띠. 빠를수록 빨리 돈다
+  const ringPh = p.rot * 0.8 + time * (1 + sp2 * 22);
+  ctx.strokeStyle = `hsl(${hue},100%,88%)`; ctx.lineWidth = R * 0.13;
+  ctx.beginPath(); ctx.ellipse(p.x, p.y, R * 0.78, R * 0.78 * Math.max(0.08, Math.abs(Math.cos(ringPh))), p.rot * 0.25 + 0.5, 0, TAU); ctx.stroke();
+  const core = R * (0.26 + 0.26 * spk + (0.03 + 0.12 * sp2) * pulse + boostVis * 0.12);
+  // 핵: 색 원판 → 흰 원판
+  ctx.fillStyle = `hsl(${hue},100%,${78 + 12 * spk}%)`;
+  ctx.beginPath(); ctx.arc(p.x, p.y, core, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(p.x, p.y, core * (0.55 + 0.25 * spk), 0, TAU); ctx.fill();
   ctx.restore();
 
-  // 하이라이트
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  ctx.beginPath(); ctx.ellipse(p.x - R * 0.38, p.y - R * 0.48, R * 0.24, R * 0.14, -0.6, 0, TAU); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.6)';
-  ctx.beginPath(); ctx.arc(p.x - R * 0.08, p.y - R * 0.66, R * 0.06, 0, TAU); ctx.fill();
-  ctx.lineWidth = 3; ctx.strokeStyle = `hsla(${(hue + 10) % 360},80%,22%,0.85)`; ctx.stroke(path);
+  // 하이라이트 + 굵은 외곽선
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.beginPath(); ctx.ellipse(p.x - R * 0.42, p.y - R * 0.5, R * 0.2, R * 0.11, -0.6, 0, TAU); ctx.fill();
+  ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeStyle = `hsl(${hue},80%,18%)`; ctx.stroke(path);
   // 폭주 스택 구슬 (스택 수만큼 공 주위를 돈다)
   if (mods.orbs > 0) {
     const n = Math.min(mods.orbs, 12), orR = R * (1.55 + odPunch * 0.6);
@@ -2955,13 +2975,31 @@ function drawRoulette(rdt) {
 const LOOK_DEFAULT = { ball: 322, sky: 250 };
 const BALL_PRESETS = [322, 0, 25, 50, 95, 150, 185, 215, 270];
 const SKY_PRESETS = [250, 200, 165, 120, 50, 20, 335, 290];
+// Shuffle Mode: 구체 색이 8초에 걸쳐 다음 색으로 흘러가고(중간 색들을 거치며 그라데이션), 배경은 항상 그 보색
+const SHUFFLE_SEC = 8, SHUFFLE_STEP = 137.5; // 황금각만큼 건너뛰어 매번 확 다른 색
+function shuffleHue() {
+  const t = performance.now() / 1000 / SHUFFLE_SEC, i = Math.floor(t), f = t - i;
+  return ((i + f * f * (3 - 2 * f)) * SHUFFLE_STEP) % 360;
+}
+function lookHue(key) {
+  const L = Save.data.look;
+  if (!L.shuffle) return L[key];
+  const h = shuffleHue();
+  return key === 'ball' ? h : (h + 180) % 360;
+}
+// 미리보기 (게임 렌더와 같은 공식: drawSky / drawTerrain / drawBall)
+function paintPreview() {
+  const ball = lookHue('ball'), sky = lookHue('sky'), gh = (sky + 275) % 360;
+  $('customPreview').style.background = `linear-gradient(hsl(${sky},70%,80%), hsl(${(sky + 30) % 360},80%,86%) 55%, hsl(${(sky + 60) % 360},90%,90%))`;
+  document.querySelector('.pv-ground').style.background = `hsl(${gh},55%,72%)`;
+  $('pvBall').style.background = `radial-gradient(circle at 32% 28%, #fff, hsl(${ball},100%,86%) 18%, hsl(${ball},95%,62%) 60%, hsl(${(ball + 20) % 360},90%,34%))`;
+}
 function renderCustom() {
   const L = Save.data.look;
-  // 미리보기 (게임 렌더와 같은 공식: drawSky / drawTerrain / drawBall)
-  const gh = (L.sky + 275) % 360;
-  $('customPreview').style.background = `linear-gradient(hsl(${L.sky},70%,80%), hsl(${(L.sky + 30) % 360},80%,86%) 55%, hsl(${(L.sky + 60) % 360},90%,90%))`;
-  document.querySelector('.pv-ground').style.background = `hsl(${gh},55%,72%)`;
-  $('pvBall').style.background = `radial-gradient(circle at 32% 28%, #fff, hsl(${L.ball},100%,86%) 18%, hsl(${L.ball},95%,62%) 60%, hsl(${(L.ball + 20) % 360},90%,34%))`;
+  paintPreview();
+  $('btnShuffle').classList.toggle('on', !!L.shuffle);
+  $('btnShuffle').setAttribute('aria-pressed', String(!!L.shuffle));
+  $('btnShuffle').textContent = `🔀 SHUFFLE MODE · ${L.shuffle ? 'ON' : 'OFF'}`;
   $('ballHue').value = L.ball; $('skyHue').value = L.sky;
   const sw = (box, list, key, col) => {
     box.innerHTML = '';
@@ -2979,6 +3017,7 @@ function renderCustom() {
 }
 function setLook(key, h) {
   Save.data.look[key] = ((Math.round(h) % 360) + 360) % 360;
+  Save.data.look.shuffle = false; // 색을 직접 고르면 Shuffle 해제
   if (key === 'ball' && p) p.hue = Save.data.look.ball; // 메뉴 뒤 데모 공에 바로 반영
   Save.save();
   renderCustom();
@@ -3081,6 +3120,7 @@ function startGame(isRanked = ranked) {
   show(null);
   newRun(false);
   $('hud').classList.remove('hidden');
+  Sfx.bgm(true);
 }
 function goMenu() {
   ranked = false;
@@ -3088,13 +3128,13 @@ function goMenu() {
   $('hud').classList.add('hidden');
   refreshMenu();
   show('menu');
-  Sfx.silenceWind();
+  Sfx.silenceWind(); Sfx.bgm(false);
 }
 function pauseGame() {
   if (mode !== 'play') return;
   mode = 'pause';
   holdPointers.clear(); keyHold = false;
-  Sfx.silenceWind();
+  Sfx.silenceWind(); Sfx.bgm(false);
   Save.save();
   show('pause');
 }
@@ -3102,6 +3142,7 @@ function resumeGame() {
   if (mode !== 'pause') return;
   show(null);
   mode = 'play';
+  Sfx.bgm(true);
 }
 const DEATH_KR = {
   SMASHED: '느린 속도로 적과 부딪혔어요',
@@ -3211,6 +3252,7 @@ $('btnSkills').onclick = () => { Sfx.init(); Sfx.ui(); renderShop(); show('shop'
 $('btnShopBack').onclick = () => { Sfx.ui(); refreshMenu(); show('menu'); };
 $('btnCustom').onclick = () => { Sfx.init(); Sfx.ui(); renderCustom(); show('custom'); };
 $('btnCustomBack').onclick = () => { Sfx.ui(); show('menu'); };
+$('btnShuffle').onclick = () => { Sfx.ui(); Save.data.look.shuffle = !Save.data.look.shuffle; Save.save(); renderCustom(); };
 $('btnCustomReset').onclick = () => { Sfx.ui(); setLook('ball', LOOK_DEFAULT.ball); setLook('sky', LOOK_DEFAULT.sky); };
 $('ballHue').oninput = e => setLook('ball', +e.target.value);
 $('skyHue').oninput = e => setLook('sky', +e.target.value);
