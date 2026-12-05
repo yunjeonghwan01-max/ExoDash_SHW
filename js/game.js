@@ -590,11 +590,11 @@ const skillApi = {
   },
   // 앞쪽 하늘에서 진짜 코인을 떨어뜨린다 (공이 곧 지나갈 자리 근처)
   dropCoin() {
-    const x = p.x + Math.max(300, p.vx) * rand(0.35, 1.0) + rand(-120, 220);
+    const x = p.x + Math.max(300, p.vx) * rand(0.3, 1.6) + rand(-150, 250);
     const gy = world.terrain.heightAt(x);
     world.coins.push({
       x, y: Math.min(gy, p.y) - rand(450, 750), big: false, taken: false, t: 0, ph: Math.random() * TAU,
-      fall: true, vy: rand(100, 300), ty: gy - R - rand(15, 110),
+      fall: true, vy: rand(100, 300), ty: gy - R - rand(15, 240),
     });
   },
   // 스킬로 코인 지급 (한 번에 1개씩 — 화폐 가치 보호)
@@ -647,7 +647,7 @@ const skillApi = {
     goldStart() {
       wave(p.x, p.y, '#ffd84a', 1500, 16);
       wave(p.x, p.y, '#ffffff', 900, 8);
-      if (mode === 'play') banner('GOLD RUSH!!', 'COIN RAIN · 7s', '#ffc21a');
+      if (mode === 'play') banner('GOLD RUSH!!', 'COIN RAIN · 16s', '#ffc21a');
       flash('#ffd84a', 0.4);
       shake += 10; zoomKick = -0.06;
       sfx('goldStart');

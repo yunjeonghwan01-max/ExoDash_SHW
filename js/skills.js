@@ -61,7 +61,7 @@ const SKILLS = [
     icon: '💰',
     color: '#ffc21a',
     price: 250,
-    desc: '7초 동안 세상이 황금빛으로! 앞길에 코인이 비처럼 쏟아지고(자석 범위 확대), 코인을 먹을 때마다 가속하며 점수 배율이 오른다.',
+    desc: '16초 동안 세상이 황금빛으로! 어디로 달려도 코인이 깔릴 만큼 비처럼 쏟아지고(자석 범위 확대), 코인을 먹을 때마다 가속하며 점수 배율이 오른다.',
     upgrades: {
       income: { label: '수익', max: 5, cost: [0, 120, 300, 600, 1200] },
       cooldown: { label: '쿨타임', max: 5, cost: [0, 100, 250, 500, 1000] },
@@ -69,19 +69,19 @@ const SKILLS = [
     stats(lv) {
       const I = lv.income || 1, C = lv.cooldown || 1;
       return {
-        duration: 7,
+        duration: 16,
         coinsPerSec: 1.5 + 0.5 * (I - 1),   // 자동 지급: 1회 약 10 ~ 24코인
-        dropsPerSec: 4 + 1 * (I - 1),       // 맵에 떨어지는 코인: 1회 약 28 ~ 56개
+        dropsPerSec: 18 + 3 * (I - 1),      // 맵에 떨어지는 코인: 1회 약 290 ~ 480개
         impulse: 260,
         accel: 650,
-        coinBoost: 70,                      // 발동 중 코인 1개 먹을 때마다 순간 가속(px/s)
-        multPerCoin: 0.3 + 0.04 * (I - 1),  // 발동 중 코인 1개마다 점수 배율 +
+        coinBoost: 18,                      // 발동 중 코인 1개 먹을 때마다 순간 가속(px/s) — 코인이 많아 1개당은 작게
+        multPerCoin: 0.03 + 0.004 * (I - 1), // 발동 중 코인 1개마다 점수 배율 + (코인 수 10배 → 1/10)
         cooldown: 20 - 2.5 * (C - 1),
       };
     },
     statText(lv) {
       const s = this.stats(lv);
-      return `7초간 자동 코인 ${Math.round(s.coinsPerSec * s.duration)}개 + 맵에 코인 ${Math.round(s.dropsPerSec * s.duration)}개 · 코인마다 가속 +${Math.round(s.coinBoost * 0.12)}km/h & 배율 +${s.multPerCoin.toFixed(2)} · 쿨타임 ${s.cooldown}초`;
+      return `${s.duration}초간 자동 코인 ${Math.round(s.coinsPerSec * s.duration)}개 + 맵에 코인 ${Math.round(s.dropsPerSec * s.duration)}개 · 코인마다 가속 +${Math.round(s.coinBoost * 0.12)}km/h & 배율 +${s.multPerCoin.toFixed(3)} · 쿨타임 ${s.cooldown}초`;
     },
     // 발동 중 맵의 코인을 먹을 때마다 가속 (자동 지급 코인은 제외)
     onCoin(g, s, v) {
