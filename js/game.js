@@ -3182,6 +3182,9 @@ function renderRanked() {
     b.onclick = () => { rankSkill = def.id; Sfx.ui(); renderRanked(); };
     box.appendChild(b);
   }
+  const def = SKILLS.find(d => d.id === rankSkill);
+  // 랭크전은 모두 Lv1 → 빈 레벨 객체로 Lv1 수치
+  $('rankSkillDesc').innerHTML = def ? `<b style="color:${def.color || '#fff'}">${def.name}</b> <small>${def.kr}</small><p>${def.desc}</p><em>${def.statText({})}</em>` : '';
 }
 function startRanked() {
   const nm = ($('rankName').value || '').trim().slice(0, 8) || 'PLAYER';

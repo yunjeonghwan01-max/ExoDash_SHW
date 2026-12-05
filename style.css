@@ -271,6 +271,10 @@ h2.big { font-family: 'Bungee', sans-serif; font-size: 52px; margin-bottom: 12px
 .rank-skill span { font-size: 28px; line-height: 1.1; }
 .rank-skill small { font-family: 'Bungee', sans-serif; font-size: 9px; letter-spacing: .5px; }
 .rank-skill.on { border-color: var(--c); box-shadow: 0 0 16px var(--c); background: color-mix(in srgb, var(--c) 25%, rgba(0,0,0,.35)); }
+.rank-skill-desc { text-align: left; font-size: 13px; line-height: 1.45; background: rgba(0,0,0,.35); border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; }
+.rank-skill-desc p { margin: 4px 0; }
+.rank-skill-desc em { font-style: normal; font-size: 11px; opacity: .75; }
+.rank-skill-desc:empty { display: none; }
 @media (max-width: 420px) { .rank-skills { grid-template-columns: repeat(2, 1fr); } }
 
 .board { margin: 8px 0; padding: 10px 12px; border-radius: 16px; background: rgba(0,0,0,.35); border: 2px solid rgba(255,216,74,.3); text-align: left; }
