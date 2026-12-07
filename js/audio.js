@@ -143,6 +143,51 @@ const Sfx = (() => {
     milestone() { [0, 7, 12].forEach((s, i) => tone(784 * Math.pow(2, s / 12), 0.2, 'triangle', 0.1, null, i * 0.06)); },
     boom() { noise(0.5, 0.35, 900, 'lowpass', 120); tone(60, 0.4, 'sine', 0.3, 30); },
     death() { tone(420, 0.9, 'sawtooth', 0.18, 40); noise(0.7, 0.45, 900, 'lowpass', 90); },
+    // ---- 판 중 챌린지 ----
+    // 등장: 사이렌 두 번 + 묵직한 타격 + 상승 스윕
+    chStart() {
+      tone(55, 0.6, 'sine', 0.4, 35);
+      noise(0.5, 0.4, 300, 'lowpass', 80);
+      [0, 1].forEach(i => { tone(620, 0.22, 'sawtooth', 0.08, 1240, i * 0.24); tone(930, 0.22, 'square', 0.04, 1860, i * 0.24); });
+      [0, 7, 12, 19].forEach((s, i) => tone(392 * Math.pow(2, s / 12), 0.18, 'square', 0.07, null, 0.5 + i * 0.05));
+    },
+    // 진행 1칸: 0~1 진행도에 따라 음이 올라간다
+    chProg(k) {
+      const f = 660 * Math.pow(2, Math.round(k * 12) / 12);
+      tone(f, 0.12, 'square', 0.07); tone(f * 1.5, 0.16, 'triangle', 0.06, null, 0.05);
+      noise(0.08, 0.12, 5000, 'highpass');
+    },
+    // 남은 3·2·1초 째깍
+    chTick(n) { tone(n <= 1 ? 1320 : 990, 0.09, 'square', 0.09); tone(70, 0.12, 'sine', 0.3, 45); },
+    chClear() {
+      tone(60, 0.7, 'sine', 0.45, 32);
+      noise(0.9, 0.3, 8000, 'highpass', 1500);
+      [0, 4, 7, 12, 16, 19, 24, 28, 31].forEach((s, i) => tone(523 * Math.pow(2, s / 12), 0.3, 'square', 0.06, null, i * 0.045));
+      [0, 4, 7, 12].forEach(s => tone(1046 * Math.pow(2, s / 12), 0.9, 'triangle', 0.05, null, 0.45));
+    },
+    chReward(i) { tone(1318 * Math.pow(2, i * 2 / 12), 0.1, 'square', 0.05); tone(1975 * Math.pow(2, i * 2 / 12), 0.14, 'sine', 0.05, null, 0.03); },
+    chFail() {
+      [0, -3, -7, -12].forEach((s, i) => tone(392 * Math.pow(2, s / 12), 0.22, 'sawtooth', 0.08, null, i * 0.11));
+      noise(0.4, 0.2, 600, 'lowpass', 100, 0.3);
+    },
+    // ---- 템포 이벤트 ----
+    evWarn() { [0, 1, 2].forEach(i => { tone(880, 0.16, 'square', 0.08, 660, i * 0.32); tone(440, 0.16, 'sawtooth', 0.06, 330, i * 0.32 + 0.16); }); },
+    evStart() {
+      tone(45, 0.8, 'sine', 0.45, 28);
+      noise(0.7, 0.35, 200, 'lowpass', 2500);
+      [0, 5, 7, 12].forEach((s, i) => tone(196 * Math.pow(2, s / 12), 0.35, 'sawtooth', 0.07, null, i * 0.08));
+    },
+    bulletIn() { tone(900, 0.9, 'sine', 0.12, 90); noise(0.9, 0.25, 3000, 'lowpass', 150); tone(50, 1.0, 'sine', 0.3, 30); },
+    bulletOut() { tone(120, 0.4, 'sine', 0.12, 900); noise(0.35, 0.2, 200, 'bandpass', 4000); },
+    titanRoar() {
+      tone(70, 1.2, 'sawtooth', 0.2, 40); tone(95, 1.1, 'square', 0.08, 50, 0.05);
+      noise(1.2, 0.45, 500, 'lowpass', 60);
+    },
+    titanHit() { noise(0.5, 0.55, 3000, 'lowpass', 100); tone(140, 0.4, 'sawtooth', 0.2, 30); tone(40, 0.5, 'sine', 0.45, 25); tone(1800, 0.08, 'square', 0.05, 500); },
+    titanDown() {
+      noise(1.6, 0.6, 2500, 'lowpass', 40); tone(50, 1.4, 'sine', 0.5, 20);
+      [0, 4, 7, 12, 16, 19, 24].forEach((s, i) => tone(392 * Math.pow(2, s / 12), 0.35, 'square', 0.07, null, 0.35 + i * 0.06));
+    },
     ui() { tone(700, 0.06, 'square', 0.05); tone(1050, 0.08, 'square', 0.04, null, 0.04); },
     deny() { tone(180, 0.15, 'square', 0.07, 120); },
   };
