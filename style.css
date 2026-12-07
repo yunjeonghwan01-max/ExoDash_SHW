@@ -12,7 +12,8 @@ canvas#game { position: fixed; inset: 0; display: block; touch-action: none; cur
 /* ---------- overlay screens ---------- */
 .screen {
   position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-  padding: 16px; z-index: 10;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  z-index: 10;
   background: radial-gradient(circle at 50% 40%, rgba(40,0,70,.12), rgba(40,10,70,.42));
   overflow-y: auto;
 }
@@ -129,7 +130,7 @@ canvas#game { position: fixed; inset: 0; display: block; touch-action: none; cur
 .hue-slider::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 3px solid #1a0630; }
 
 /* ---------- shop ---------- */
-.shop-panel { width: min(620px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; }
+.shop-panel { width: min(620px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; }
 .shop-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .shop-head h2 { font-family: 'Bungee', sans-serif; font-size: 30px; color: #2bffb4; text-shadow: 0 0 18px rgba(43,255,180,.6); }
 .coin-pill { padding: 6px 14px; border-radius: 999px; background: rgba(0,0,0,.45); color: #ffd84a; font-size: 20px; border: 2px solid rgba(255,216,74,.4); }

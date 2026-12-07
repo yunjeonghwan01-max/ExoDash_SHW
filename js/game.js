@@ -5,16 +5,48 @@
 // =====================================================================
 const $ = id => document.getElementById(id);
 const canvas = $('game');
-const ctx = canvas.getContext('2d');
+let ctx = canvas.getContext('2d'); // fxLayer 가 잠깐 오프스크린으로 바꿔 그린다
 let W = 0, H = 0, DPR = 1;
+// FW/FH = 캔버스 전체 크기. HUD는 노치·홈 바(safe area)를 피한 영역(withSafe) 안에 그린다
+// withSafe 안에서는 W/H 가 safe 영역 크기로 바뀌고 원점이 safe 영역 왼쪽 위로 옮겨진다
+let FW = 0, FH = 0, safeOn = false;
+const SAFE = { l: 0, t: 0, r: 0, b: 0 };
+const safeProbe = document.createElement('div');
+safeProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;' +
+  'padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+document.body.appendChild(safeProbe);
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
-  W = Math.max(320, window.innerWidth); H = Math.max(240, window.innerHeight);
+  const vv = window.visualViewport;
+  W = Math.max(320, Math.round(vv ? Math.min(window.innerWidth, vv.width) : window.innerWidth));
+  H = Math.max(240, Math.round(vv ? Math.min(window.innerHeight, vv.height) : window.innerHeight));
+  FW = W; FH = H;
   canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
   canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  const cs = getComputedStyle(safeProbe);
+  SAFE.t = parseFloat(cs.paddingTop) || 0; SAFE.r = parseFloat(cs.paddingRight) || 0;
+  SAFE.b = parseFloat(cs.paddingBottom) || 0; SAFE.l = parseFloat(cs.paddingLeft) || 0;
 }
 window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 250));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
 resize();
+function withSafe(fn) {
+  ctx.save(); ctx.translate(SAFE.l, SAFE.t);
+  W = FW - SAFE.l - SAFE.r; H = FH - SAFE.t - SAFE.b; safeOn = true;
+  try { fn(); } finally { safeOn = false; W = FW; H = FH; ctx.restore(); }
+}
+// 화면 전체 채우기 (safe 영역 안에서 호출해도 노치 쪽까지 덮음)
+function fillScreen() { if (safeOn) ctx.fillRect(-SAFE.l, -SAFE.t, FW, FH); else ctx.fillRect(0, 0, W, H); }
+// 글자가 maxW 보다 넓으면 글꼴을 줄인다. 실제 사용한 크기를 돌려준다
+function fitFont(px, text, maxW, fam = F_NUM) {
+  ctx.font = `${px}px ${fam}`;
+  const w = ctx.measureText(text).width;
+  if (w > maxW && w > 0) { px = Math.max(8, px * maxW / w); ctx.font = `${px}px ${fam}`; }
+  return px;
+}
+// HUD 기본 글자 크기: 가로가 좁거나 세로가 낮으면(가로 모드 폰) 작아진다
+function hudFs() { return clamp(Math.min(W * 0.05, H * 0.075), 22, 58); }
 
 // ---------- utils ----------
 const TAU = Math.PI * 2;
@@ -1640,7 +1672,7 @@ function chStart() {
   if (def.setup) def.setup(st.ch);
   // 과하게: 슬로모 + 플래시 + 줌 + 사이렌
   slowT = 0.75; slowScale = 0.3;
-  flash(def.col, 0.45); shake += 14; zoomKick = Math.min(zoomKick, -0.1);
+  flash(def.col, 0.2); shake += 14; zoomKick = Math.min(zoomKick, -0.1);
   wave(p.x, p.y, def.col, 1800, 18); wave(p.x, p.y, '#ffffff', 1100, 8);
   Sfx.chStart();
 }
@@ -1698,7 +1730,7 @@ function chClear() {
   lines.push('FEVER!');
   // 과한 연출
   hitstop = 0.13; slowT = 0.5; slowScale = 0.35;
-  flash('#fff6b0', 0.75); shake += 24; zoomKick = 0.14;
+  flash('#fff6b0', 0.3); shake += 24; zoomKick = 0.14;
   for (const [col, v, w] of [['#ffffff', 2200, 20], [c.def.col, 1600, 16], ['#ffd84a', 1100, 12]]) wave(p.x, p.y, col, v, w);
   burst(p.x, p.y, 70, { min: 300, max: 1500, cols: ['#ffd84a', '#ffffff', c.def.col, '#ff4fa8', '#2bf0ff'], type: 'star', size: 11, life: 1.1 });
   const s = worldToScreen(p.x, p.y);
@@ -1785,7 +1817,7 @@ function updateEvents(dt) {
     if (ev.state === 'done') continue;
     if (ev.state === 'idle' && p.x > ev.x - evWarnDist()) {
       ev.state = 'warned';
-      if (play) { warnFx = { t: 0, dur: 2.6, def: EVENTS[ev.type] }; Sfx.evWarn(); }
+      if (play) { warnFx = { t: 0, dur: 2.0, def: EVENTS[ev.type] }; Sfx.evWarn(); }
     }
     if (ev.state === 'warned' && p.x >= ev.x) evEnter(ev);
     if (ev.state === 'active') EV_UPDATE[ev.type](ev, dt);
@@ -1797,7 +1829,7 @@ function evEnter(ev) {
   if (mode !== 'play') return;
   const def = EVENTS[ev.type];
   cine = { t: 0, dur: 1.6, def }; warnFx = null;
-  flash(def.col, 0.45); shake += 16; zoomKick = Math.min(zoomKick, -0.1);
+  flash(def.col, 0.22); shake += 16; zoomKick = Math.min(zoomKick, -0.1);
   wave(p.x, p.y, def.col, 2000, 18); wave(p.x, p.y, '#ffffff', 1200, 8);
   Sfx.evStart();
 }
@@ -1828,7 +1860,7 @@ const EV_UPDATE = {
       banner(`DIVE ${kmh} km/h!!`, `+${fmtShort(pts)} · MULT +${add.toFixed(1)}`, '#2bf0ff');
       for (const [col, v, w] of [['#ffffff', 2000, 18], ['#2bf0ff', 1500, 14]]) wave(p.x, p.y, col, v, w);
       burst(p.x, p.y, 50, { min: 400, max: 1400, cols: ['#2bf0ff', '#ffffff', '#7ff0ff', '#ffd84a'], type: 'spark', life: 0.8 });
-      flash('#bff8ff', 0.5); shake += 18; hitstop = 0.08; zoomKick = 0.1;
+      flash('#bff8ff', 0.3); shake += 18; hitstop = 0.08; zoomKick = 0.1;
       Sfx.milestone(); Sfx.boost();
     }
     if (p.x > ev.end) evEnd(ev);
@@ -1918,7 +1950,7 @@ function titanHit(ev, b) {
   p.vx += 300;
   const pts = 60000 * st.mult;
   addScore(pts, 'event'); st.mult += 0.5; st.maxMult = Math.max(st.maxMult, st.mult);
-  hitstop = 0.15; shake += 26; flash('#ffffff', 0.55); zoomKick = 0.15;
+  hitstop = 0.15; shake += 26; flash('#ffffff', 0.3); zoomKick = 0.15;
   wave(b.x, b.y, '#ffffff', 2000, 18); wave(b.x, b.y, '#ff3b5c', 1400, 14);
   for (let i = 0; i < 26; i++) {
     const a = rand(0, TAU), s = rand(300, 1200);
@@ -1935,7 +1967,7 @@ function titanHit(ev, b) {
   addScore(big, 'event'); st.mult += 3; st.maxMult = Math.max(st.maxMult, st.mult);
   banner('TITAN DOWN!!', `+${fmtShort(big)} · MULT +3`, '#ff3b5c');
   slowT = 0.7; slowScale = 0.25; hitstop = 0.2;
-  flash('#ffffff', 0.9); shake += 30;
+  flash('#ffffff', 0.45); shake += 30;
   for (const [col, v, w] of [['#ffffff', 3000, 26], ['#ff3b5c', 2200, 20], ['#ffd84a', 1500, 14]]) wave(b.x, b.y, col, v, w);
   burst(b.x, b.y, 90, { min: 300, max: 1800, cols: ['#ffd84a', '#ff3b5c', '#ffffff', '#ff7a2b'], type: 'spark', life: 1.1 });
   for (let i = 0; i < 40; i++) {
@@ -1994,8 +2026,11 @@ function newRainCoin(initial) {
   return { x: rand(0, W), y: initial ? rand(-H * 0.8, -20) : -30, vx: rand(-60, 60), vy: rand(150, 450), rot: rand(0, TAU), vr: rand(4, 10), s: rand(0.6, 1.4) };
 }
 function hudCoinPos() {
-  const fs = clamp(W * 0.05, 28, 58);
-  return { x: 28, y: W < 640 ? 14 + fs + fs * 2.6 + 40 : 34 };
+  // safe 영역 기준 좌표. safe 밖(전체 화면 좌표)에서 부르면 safe 여백만큼 더해 준다
+  const w = safeOn ? W : FW - SAFE.l - SAFE.r, h = safeOn ? H : FH - SAFE.t - SAFE.b;
+  const fs = clamp(Math.min(w * 0.05, h * 0.075), 22, 58);
+  const ox = safeOn ? 0 : SAFE.l, oy = safeOn ? 0 : SAFE.t;
+  return { x: 28 + ox, y: (w < 640 ? 14 + fs + fs * 2.6 + 40 : 34) + oy };
 }
 function drawCoinIcon(x, y, r, sx = 1) {
   ctx.save(); ctx.translate(x, y); ctx.scale(sx, 1);
@@ -2028,9 +2063,17 @@ function drawGoldLayer() {
   ctx.restore();
 }
 function pop(text, col, size = 32, top = false) {
-  let x = W / 2, y = H * 0.27;
-  if (!top && p) { const s = worldToScreen(p.x, p.y); x = clamp(s.x, 120, W - 120); y = clamp(s.y - 70, H * 0.3, H * 0.8); }
-  pops.push({ text, col, size, x, y, life: 1.1, max: 1.1 });
+  // 공 위에 띄우면 다음 착지 지점을 가리므로, 연출 띠의 바깥쪽(공에서 먼 쪽) 줄에 띄운다
+  const z = zoneGeom(fxZone.side), topSide = fxZone.side === 'top';
+  const ox = safeOn ? SAFE.l : 0, oy = safeOn ? SAFE.t : 0;
+  let x = FW / 2;
+  if (!top && p) x = clamp(worldToScreen(p.x, p.y).x + ox + 60, 120, FW - 120);
+  size *= clamp(z.h / 170, 0.65, 1); // 낮은 화면(가로 모드 폰)에서는 작게
+  // 최근 팝업이 있으면 위아래로 쌓지 않고 옆으로 비켜 놓는다 (공 쪽으로 내려오지 않게)
+  const recent = pops.filter(q => q.max - q.life < 0.45).length;
+  if (recent) x = clamp(x + (recent % 2 ? 1 : -1) * Math.ceil(recent / 2) * FW * 0.22, 100, FW - 100);
+  const y = topSide ? z.y0 + size * 0.55 : z.y1 - size * 0.35;
+  pops.push({ text, col, size, x: x - ox, y: y - oy, vy: topSide ? -15 : 12, life: 1.1, max: 1.1 });
   if (pops.length > 8) pops.shift();
 }
 function banner(text, sub, col) {
@@ -2064,7 +2107,7 @@ function updateFX(fxDt, rdt) {
     const w = waves[i]; w.life -= fxDt; w.r += w.vr * fxDt; w.vr *= Math.exp(-3 * fxDt);
     if (w.life <= 0) waves.splice(i, 1);
   }
-  for (let i = pops.length - 1; i >= 0; i--) { const q = pops[i]; q.life -= rdt; q.y -= 50 * rdt; if (q.life <= 0) pops.splice(i, 1); }
+  for (let i = pops.length - 1; i >= 0; i--) { const q = pops[i]; q.life -= rdt; q.y += (q.vy ?? -50) * rdt; if (q.life <= 0) pops.splice(i, 1); }
   for (let i = banners.length - 1; i >= 0; i--) { banners[i].life -= rdt; if (banners[i].life <= 0) banners.splice(i, 1); }
   shake = Math.min(40, Math.max(0, shake - rdt * (shake * 7 + 3)));
   flashA = Math.max(0, flashA - rdt * 2.4);
@@ -2158,7 +2201,8 @@ function viewBounds() {
 function worldToScreen(x, y) {
   const z = effZoom(), dx = (x - cam.x) * z, dy = (y - cam.y) * z;
   const c = Math.cos(cam.rot), s = Math.sin(cam.rot);
-  return { x: W / 2 + dx * c - dy * s, y: H / 2 + dx * s + dy * c };
+  const ox = safeOn ? SAFE.l : 0, oy = safeOn ? SAFE.t : 0;
+  return { x: FW / 2 + dx * c - dy * s - ox, y: FH / 2 + dx * s + dy * c - oy };
 }
 function updateCamera(dt) {
   if (!p) return;
@@ -2226,15 +2270,22 @@ function render(rdt) {
   drawSpeedLines(sp);
   drawFocusLines();
   drawOverlays(sp);
+  drawEventOverlay();
   drawGoldLayer();
-  drawEventLayer();
-  if (mode !== 'demo' && mode !== 'menu') drawHUD(sp, rdt);
+  updateFxZone(rdt);
+  // HUD 와 큰 문구는 노치·홈 바를 피한 safe 영역 안에 (큰 문구는 공과 먼 연출 띠에)
+  withSafe(() => {
+    if (mode !== 'demo' && mode !== 'menu') drawHUD(sp, rdt);
+    fxLayer(fxZone.a, () => {
+      drawEventHUD();
+      drawBanners();
+      drawWarn();
+      drawCine();
+      drawChIntro();
+      drawChFx();
+    });
+  });
   drawPops();
-  drawBanners();
-  drawWarn();
-  drawCine();
-  drawChIntro();
-  drawChFx();
   drawConfetti();
 }
 
@@ -3070,10 +3121,10 @@ function drawHUD(sp, rdt) {
     const k = st.voidDanger * (0.75 + Math.sin(time * 10) * 0.25);
     const vg = ctx.createLinearGradient(0, 0, W * 0.45, 0);
     vg.addColorStop(0, `rgba(120,0,90,${(0.7 * k).toFixed(3)})`); vg.addColorStop(1, 'rgba(120,0,90,0)');
-    ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = vg; fillScreen();
     const rg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
     rg.addColorStop(0, 'rgba(255,0,60,0)'); rg.addColorStop(1, `rgba(255,0,60,${(0.45 * k).toFixed(3)})`);
-    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = rg; fillScreen();
     // 화면 왼쪽 가장자리에서 VOID가 먹어 들어오는 띠 (카메라 밖이어도 보이게)
     const bw = 14 + st.voidDanger * W * 0.16;
     ctx.save();
@@ -3097,7 +3148,7 @@ function drawHUD(sp, rdt) {
   }
   st.disp += (st.score - st.disp) * Math.min(1, rdt * 9);
   if (st.score - st.disp < 2) st.disp = st.score;
-  const fs = clamp(W * 0.05, 28, 58);
+  const fs = hudFs();
   const narrow = W < 640;
   ctx.save();
   ctx.lineJoin = 'round';
@@ -3194,8 +3245,9 @@ function drawHUD(sp, rdt) {
   // 속도 위험 경고
   if (st.danger && mode === 'play' && Math.sin(time * 14) > -0.3) {
     ctx.textAlign = 'center';
-    ctx.font = `${clamp(W * 0.04, 20, 36)}px ${F_NUM}`;
-    outlined(`⚠ TOO SLOW! ${limitKm()}+ km/h TO SMASH`, W / 2, H * 0.8, '#ff3b5c', 7);
+    const ws = `⚠ TOO SLOW! ${limitKm()}+ km/h TO SMASH`;
+    fitFont(clamp(W * 0.04, 20, 36), ws, W * 0.9);
+    outlined(ws, W / 2, H * 0.8, '#ff3b5c', 7);
   }
 
   drawGauge(sp);
@@ -3245,47 +3297,124 @@ function drawPops() {
   for (const q of pops) {
     const t = 1 - q.life / q.max;
     const sc = t < 0.12 ? 0.5 + (t / 0.12) * 0.7 : 1.2 - Math.min(0.2, (t - 0.12) * 1.2);
-    ctx.globalAlpha = Math.min(1, q.life / 0.3);
-    ctx.font = `${q.size * sc}px ${/[가-힣]/.test(q.text) ? F_KR : F_NUM}`;
-    const hw = ctx.measureText(q.text).width / 2 + 12;
-    outlined(q.text, clamp(q.x, hw, Math.max(hw, W - hw)), q.y, q.col, q.size * sc * 0.2);
+    ctx.globalAlpha = Math.min(1, q.life / 0.3) * (fxZone.a < 0.9 ? 0.45 : 1);
+    const fam = /[가-힣]/.test(q.text) ? F_KR : F_NUM;
+    const px = fitFont(q.size * sc, q.text, W * 0.9, fam);
+    const hw = ctx.measureText(q.text).width / 2 + 8;
+    outlined(q.text, clamp(q.x, hw, Math.max(hw, W - hw)), q.y, q.col, px * 0.2);
   }
   ctx.restore();
 }
 
 function drawBanners() {
-  if (chFx.some(f => f.t < f.dur - 0.35)) return; // CLEAR / FAILED 도장이 우선
+  if (bigFxActive()) return; // 챌린지·이벤트 연출이 띠를 쓰는 중
+  const b = banners[0];
+  if (!b) return;
+  const z = zone();
   ctx.save();
-  ctx.textAlign = 'center'; ctx.lineJoin = 'round';
-  const fs = clamp(W * 0.085, 40, 100);
-  banners.forEach((b, idx) => {
-    const t = 1 - b.life / b.max;
-    let sc;
-    if (t < 0.12) { const u = t / 0.12; sc = 0.3 + u * 1.1 - Math.sin(u * Math.PI) * 0.0; sc = Math.min(1.4, 0.3 + u * 1.1); }
-    else sc = 1.4 - Math.min(0.4, (t - 0.12) * 3);
-    if (idx > 0) sc *= 0.6;
-    const y = H * 0.4 - idx * fs * 0.85;
-    ctx.globalAlpha = Math.min(1, b.life / 0.35) * (idx > 0 ? 0.7 : 1);
-    ctx.save();
-    ctx.translate(W / 2, y);
-    ctx.rotate(Math.sin(time * 18) * 0.03 - 0.06);
-    ctx.font = `${fs * sc}px ${F_NUM}`;
-    let fill = b.col;
-    if (!fill) {
-      const w = ctx.measureText(b.text).width;
-      fill = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
-      fill.addColorStop(0, '#ffe36a'); fill.addColorStop(0.5, '#ffffff'); fill.addColorStop(1, '#ffb02b');
-    }
-    ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowOffsetY = 6;
-    outlined(b.text, 0, 0, fill, fs * sc * 0.16);
-    ctx.shadowColor = 'transparent';
-    if (b.sub && idx === 0) {
-      ctx.font = `${fs * 0.3}px ${F_NUM}`;
-      outlined(b.sub, 0, fs * 0.48, '#ffffff', 6);
-    }
-    ctx.restore();
-  });
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  const base = Math.min(clamp(W * 0.085, 40, 100), z.h * 0.42);
+  const t = 1 - b.life / b.max;
+  const sc = t < 0.12 ? Math.min(1.4, 0.3 + (t / 0.12) * 1.1) : 1.4 - Math.min(0.4, (t - 0.12) * 3);
+  const fs = fitFont(base, b.text, W * 0.9) ;
+  const y = z.cy - (b.sub ? fs * 0.22 : 0);
+  ctx.globalAlpha = Math.min(1, b.life / 0.35);
+  ctx.save();
+  ctx.translate(W / 2, y);
+  ctx.rotate(Math.sin(time * 18) * 0.03 - 0.06);
+  ctx.scale(sc, sc);
+  ctx.font = `${fs}px ${F_NUM}`;
+  let fill = b.col;
+  if (!fill) {
+    const w = ctx.measureText(b.text).width;
+    fill = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
+    fill.addColorStop(0, '#ffe36a'); fill.addColorStop(0.5, '#ffffff'); fill.addColorStop(1, '#ffb02b');
+  }
+  ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowOffsetY = 6;
+  outlined(b.text, 0, 0, fill, fs * 0.16);
+  ctx.shadowColor = 'transparent';
   ctx.restore();
+  if (b.sub) {
+    const ss = fitFont(base * 0.3, b.sub, W * 0.9);
+    outlined(b.sub, W / 2, y + fs * 0.5 + ss * 0.3, '#ffffff', Math.max(3, ss * 0.2));
+  }
+  ctx.restore();
+}
+
+// =====================================================================
+//  연출 띠(zone): 큰 문구·도장·카드는 공과 착지 예상 지점에서 먼 쪽(화면 위/아래) 띠에만 띄운다
+//  좌표는 전체 화면 기준. zone() 은 호출한 곳(safe 안/밖)에 맞춰 바꿔 준다
+// =====================================================================
+const fxZone = { side: 'top', y: -1, a: 1 };
+function zoneGeom(side) {
+  const aw = FW - SAFE.l - SAFE.r, ah = FH - SAFE.t - SAFE.b;
+  const lb = FH * 0.075 * lbK;
+  const zh = clamp(ah * 0.24, 90, 220);
+  const fs = clamp(Math.min(aw * 0.05, ah * 0.075), 22, 58);
+  const hudEnd = SAFE.t + 14 + fs * 2.35 + 40;               // 점수·배율 줄 아래
+  // 좁은(세로) 화면은 왼쪽 HUD 칼럼(코인·거리·VOID)이 점수 아래로 내려오므로 그 아래부터
+  const colEnd = aw < 640 ? SAFE.t + 14 + fs * 3.6 + 40 + 112 : 0;
+  const t0 = Math.max(SAFE.t + lb + 6, Math.min(hudEnd, SAFE.t + ah * 0.2), Math.min(colEnd, SAFE.t + ah * 0.32));
+  // 좁은 화면은 아래쪽에 속도계·스킬 버튼이 가운데까지 차지하므로 그 위에서 끝낸다
+  const b1 = FH - SAFE.b - Math.max(lb + 14, aw < 640 ? 150 : 0);
+  return side === 'top' ? { y0: t0, y1: t0 + zh, h: zh } : { y0: b1 - zh, y1: b1, h: zh };
+}
+// 공·착지 지점과 띠 사이 여유(px). 음수면 겹침
+function zoneClear(side, ys, pad) {
+  const z = zoneGeom(side);
+  let m = 1e9;
+  for (const y of ys) m = Math.min(m, y < z.y0 ? z.y0 - y : y > z.y1 ? y - z.y1 : -Math.min(y - z.y0, z.y1 - y));
+  return m - pad;
+}
+function updateFxZone(rdt) {
+  if (!p || !cam) return;
+  const ys = [worldToScreen(p.x, p.y).y];
+  if (pred) ys.push(worldToScreen(pred.x, pred.y).y);
+  const pad = 70 + R * effZoom();
+  const other = fxZone.side === 'top' ? 'bottom' : 'top';
+  // 착지 지점이 더 중요: 공 자체는 조금 덜 엄격하게
+  const score = side => Math.min(zoneClear(side, ys.slice(0, 1), pad) + 40, ys.length > 1 ? zoneClear(side, ys.slice(1), pad) : 1e9);
+  const cur = score(fxZone.side), oth = score(other);
+  if (cur < 0 && oth > cur + 30) fxZone.side = other;
+  else if (fxZone.side === 'bottom' && oth >= 0 && cur < 40) fxZone.side = 'top'; // 위쪽이 비면 위로 (기본 자리)
+  const z = zoneGeom(fxZone.side), ty = (z.y0 + z.y1) / 2;
+  fxZone.y = fxZone.y < 0 ? ty : fxZone.y + (ty - fxZone.y) * Math.min(1, rdt * 9);
+  // 그래도 공이 띠 안에 들어오면(양쪽 다 막힘) 띠 전체를 흐리게
+  const half = z.h / 2 + 45, inside = ys.some(y => Math.abs(y - fxZone.y) < half);
+  const ta = inside ? 0.28 : 1;
+  fxZone.a += (ta - fxZone.a) * Math.min(1, rdt * (ta < fxZone.a ? 35 : 6)); // 흐려질 땐 즉시, 돌아올 땐 천천히
+}
+// 연출 띠 내용을 alpha 로 한꺼번에 흐리게 그린다 (불투명할 때는 바로 그림)
+let fxCanvas = null, fxCtx = null;
+function fxLayer(alpha, fn) {
+  if (alpha >= 0.98) { fn(); return; }
+  if (!fxCanvas) { fxCanvas = document.createElement('canvas'); fxCtx = fxCanvas.getContext('2d'); }
+  if (fxCanvas.width !== canvas.width || fxCanvas.height !== canvas.height) { fxCanvas.width = canvas.width; fxCanvas.height = canvas.height; }
+  const main = ctx;
+  fxCtx.setTransform(1, 0, 0, 1, 0, 0);
+  fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+  fxCtx.setTransform(main.getTransform());
+  ctx = fxCtx;
+  try { fn(); } finally { ctx = main; }
+  main.save();
+  main.setTransform(1, 0, 0, 1, 0, 0);
+  main.globalAlpha = alpha;
+  main.drawImage(fxCanvas, 0, 0);
+  main.restore();
+}
+function zone() {
+  const z = zoneGeom(fxZone.side), o = safeOn ? SAFE.t : 0;
+  return { cy: (fxZone.y < 0 ? (z.y0 + z.y1) / 2 : fxZone.y) - o, h: z.h, side: fxZone.side };
+}
+// 공이 이 사각형(화면 좌표) 근처에 있으면 흐리게 (패널·룰렛이 공을 가리지 않게)
+function ballNear(x, y, w, h, pad = 40) {
+  if (!p || !p.alive) return false;
+  const s = worldToScreen(p.x, p.y);
+  return s.x > x - pad && s.x < x + w + pad && s.y > y - pad && s.y < y + h + pad;
+}
+// 띠를 차지하는 큰 연출이 있는지 (있으면 일반 배너는 숨긴다)
+function bigFxActive() {
+  return !!warnFx || !!cine || (st && st.ch && st.ch.phase === 'intro') || chFx.some(f => f.t < f.dur - 0.35);
 }
 
 // =====================================================================
@@ -3311,8 +3440,9 @@ function updateChFx(rdt) {
   lbK += (lbT - lbK) * Math.min(1, rdt * 6);
 }
 function chPanelRect() {
-  const w = clamp(W * 0.27, 230, 310), h = 86;
-  return { x: 14, y: hudCoinPos().y + 136, w, h };
+  const w = clamp(W * 0.27, 200, 310), h = H < 500 ? 70 : 86;
+  const hp = hudCoinPos();
+  return { x: 14, y: hp.y + (H < 500 ? 120 : 136), w, h };
 }
 // 사선 경고 테이프 (x, y 중심, 폭 w, 높이 h)
 function hazardTape(x, y, w, h, col, speed = 120) {
@@ -3345,40 +3475,18 @@ function sunRays(cx, cy, r, n, col, alpha, spin) {
   ctx.restore();
 }
 
-// 레터박스 + BULLET TIME 색감 + DIVE 속도계 + TITAN 체력바 (HUD 아래 깔림)
-function drawEventLayer() {
+// 전체 화면 오버레이: BULLET TIME 색감 + 레터박스 (safe 밖에서 그림)
+function drawEventOverlay() {
   if (mode !== 'play' && mode !== 'dead') return;
-  // BULLET TIME
   const bk = clamp((1 - bulletK) / (1 - BULLET_SCALE), 0, 1);
   if (bk > 0.01) {
     ctx.save();
-    ctx.fillStyle = `rgba(20,40,110,${(0.28 * bk).toFixed(3)})`; ctx.fillRect(0, 0, W, H);
-    const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.72);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, `rgba(5,0,20,${(0.6 * bk).toFixed(3)})`);
+    ctx.fillStyle = `rgba(20,40,110,${(0.22 * bk).toFixed(3)})`; ctx.fillRect(0, 0, W, H);
+    const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.72);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, `rgba(5,0,20,${(0.5 * bk).toFixed(3)})`);
     ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
-    // 시계 바늘 모양 원
-    ctx.globalAlpha = 0.25 * bk; ctx.strokeStyle = '#ffcf2b'; ctx.lineWidth = 3;
-    const rr = Math.min(W, H) * 0.42;
-    ctx.beginPath(); ctx.arc(W / 2, H / 2, rr, 0, TAU); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(W / 2, H / 2); ctx.lineTo(W / 2 + Math.cos(time * 1.2 - Math.PI / 2) * rr, H / 2 + Math.sin(time * 1.2 - Math.PI / 2) * rr); ctx.stroke();
-    ctx.globalAlpha = bk;
-    ctx.textAlign = 'center'; ctx.lineJoin = 'round';
-    const fs = clamp(W * 0.05, 26, 56);
-    ctx.font = `${fs}px ${F_NUM}`;
-    outlined('BULLET TIME', W / 2, H * 0.36, '#ffcf2b', fs * 0.2);
-    const ev = st.ev;
-    if (ev && ev.type === 'bullet' && ev.rings) {
-      const r = fs * 0.28, gap = r * 2.8, x0 = W / 2 - (ev.rings - 1) * gap / 2;
-      for (let i = 0; i < ev.rings; i++) {
-        ctx.beginPath(); ctx.ellipse(x0 + i * gap, H * 0.36 + fs * 0.75, r * 0.6, r, 0, 0, TAU);
-        ctx.lineWidth = 5; ctx.strokeStyle = '#1a0630'; ctx.stroke();
-        ctx.lineWidth = 3; ctx.strokeStyle = i < ev.got ? '#ffcf2b' : 'rgba(255,255,255,0.6)'; ctx.stroke();
-        if (i < ev.got) { ctx.fillStyle = 'rgba(255,207,43,0.6)'; ctx.fill(); }
-      }
-    }
     ctx.restore();
   }
-  // 레터박스
   if (lbK > 0.01) {
     const bh = H * 0.075 * lbK;
     const col = st.ev ? EVENTS[st.ev.type].col : st.ch ? st.ch.def.col : '#ffffff';
@@ -3388,46 +3496,68 @@ function drawEventLayer() {
     ctx.fillRect(0, bh - 3, W, 3); ctx.fillRect(0, H - bh, W, 3);
     ctx.globalAlpha = 1;
   }
+}
+
+// 이벤트 HUD: BULLET TIME 문구·링 칸, DIVE 속도계, TITAN 체력바 (safe 안, 연출 띠 사용)
+function drawEventHUD() {
   if (mode !== 'play') return;
-  const ev = st.ev;
+  const ev = st.ev, z = zone();
+  ctx.save();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  const bk = clamp((1 - bulletK) / (1 - BULLET_SCALE), 0, 1);
+  if (bk > 0.01) {
+    ctx.globalAlpha = bk;
+    const fs = fitFont(Math.min(clamp(W * 0.05, 26, 56), z.h * 0.3), 'BULLET TIME', W * 0.8);
+    outlined('BULLET TIME', W / 2, z.cy - fs * 0.45, '#ffcf2b', fs * 0.2);
+    if (ev && ev.type === 'bullet' && ev.rings) {
+      const r = fs * 0.32, gap = r * 2.6, x0 = W / 2 - (ev.rings - 1) * gap / 2, ry = z.cy + fs * 0.55;
+      for (let i = 0; i < ev.rings; i++) {
+        ctx.beginPath(); ctx.ellipse(x0 + i * gap, ry, r * 0.6, r, 0, 0, TAU);
+        ctx.lineWidth = 5; ctx.strokeStyle = '#1a0630'; ctx.stroke();
+        ctx.lineWidth = 3; ctx.strokeStyle = i < ev.got ? '#ffcf2b' : 'rgba(255,255,255,0.6)'; ctx.stroke();
+        if (i < ev.got) { ctx.fillStyle = 'rgba(255,207,43,0.6)'; ctx.fill(); }
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
   // DIVE: 큰 속도계
   if (ev && ev.type === 'dive' && !ev.gated && !cine && p.x > ev.glue0 - 400) {
-    const kmh = Math.round(speed() * KMH), fs = clamp(W * 0.075, 40, 96);
-    ctx.save();
-    ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+    const kmh = Math.round(speed() * KMH);
+    const fs = Math.min(clamp(W * 0.075, 40, 96), z.h * 0.55);
     const pulse = 1 + Math.sin(time * 18) * 0.03;
-    ctx.translate(W / 2, H * 0.72); ctx.scale(pulse, pulse);
+    ctx.save();
+    ctx.translate(W / 2, z.cy - fs * 0.15); ctx.scale(pulse, pulse);
     ctx.font = `${fs}px ${F_NUM}`;
     outlined(String(kmh), 0, 0, `hsl(${190 - clamp(kmh / 600, 0, 1) * 190},100%,65%)`, fs * 0.18);
-    ctx.font = `${fs * 0.26}px ${F_NUM}`;
-    outlined(`km/h · GATE ${Math.max(0, Math.round((ev.gate - p.x) / PX_PER_M))}m ▼`, 0, fs * 0.42, '#ffffff', 5);
+    const sub = `km/h · GATE ${Math.max(0, Math.round((ev.gate - p.x) / PX_PER_M))}m ▼`;
+    fitFont(fs * 0.26, sub, W * 0.9);
+    outlined(sub, 0, fs * 0.62, '#ffffff', 5);
     ctx.restore();
   }
   // TITAN: 체력 바 + 화면 밖 화살표
   const b = st.boss;
   if (b && ev && ev.type === 'titan' && !b.dead) {
-    ctx.save();
-    ctx.textAlign = 'center'; ctx.lineJoin = 'round';
-    const bw = Math.min(520, W * 0.5), bx = W / 2 - bw / 2, by = H - H * 0.075 * lbK - 34;
-    ctx.font = `${16}px ${F_NUM}`;
-    outlined(b.escape ? '☠ TITAN · ESCAPING' : '☠ TITAN', W / 2, by - 10, '#ff3b5c', 5);
+    const bw = Math.min(520, W * 0.5), bx = W / 2 - bw / 2, by = H - FH * 0.075 * lbK - 30;
+    ctx.textBaseline = 'alphabetic';
+    fitFont(16, '☠ TITAN · ESCAPING', bw);
+    outlined(b.escape ? '☠ TITAN · ESCAPING' : '☠ TITAN', W / 2, by - 8, '#ff3b5c', 5);
     const seg = bw / b.maxHp;
     for (let i = 0; i < b.maxHp; i++) {
       const sx = bx + i * seg + 3, alive = i < b.hp;
-      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(sx - 2, by - 2, seg - 2, 20);
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(sx - 2, by - 2, seg - 2, 18);
       ctx.fillStyle = alive ? (b.flash > 0 && i === b.hp - 1 ? '#ffffff' : '#ff3b5c') : 'rgba(255,255,255,0.12)';
-      ctx.fillRect(sx, by, seg - 6, 16);
+      ctx.fillRect(sx, by, seg - 6, 14);
     }
-    const sx = worldToScreen(b.x, b.y);
-    if (sx.x > W + 20) {
-      const ay = clamp(sx.y, H * 0.2, H * 0.8), ax = W - 26 + Math.sin(time * 12) * 5;
+    const sp = worldToScreen(b.x, b.y);
+    if (sp.x > W + 20) {
+      const ay = clamp(sp.y, H * 0.2, H * 0.8), ax = W - 26 + Math.sin(time * 12) * 5;
       ctx.fillStyle = '#ff3b5c'; ctx.strokeStyle = '#1a0630'; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.moveTo(ax + 16, ay); ctx.lineTo(ax - 10, ay - 18); ctx.lineTo(ax - 10, ay + 18); ctx.closePath(); ctx.stroke(); ctx.fill();
       ctx.textAlign = 'right'; ctx.font = `14px ${F_NUM}`;
       outlined(`TITAN ${Math.round((b.x - p.x) / PX_PER_M)}m`, ax - 18, ay + 5, '#ffffff', 4);
     }
-    ctx.restore();
   }
+  ctx.restore();
 }
 
 // 왼쪽 챌린지 패널 + 화면 맨 위 타이머 바 + 마지막 3초 카운트다운
@@ -3437,33 +3567,37 @@ function drawChallengeHUD() {
   const def = c.def, k = clamp(c.left / c.dur, 0, 1), hurry = c.left < 3;
   ctx.save();
   ctx.lineJoin = 'round';
-  // 맨 위 타이머 바 (레터박스 위에)
-  const ty = H * 0.075 * lbK;
-  ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, ty, W, 9);
+  // 맨 위 타이머 바 (레터박스 아래, 노치 쪽까지 꽉 차게)
+  const ty = Math.max(0, FH * 0.075 * lbK - (safeOn ? SAFE.t : 0));
+  const x0 = safeOn ? -SAFE.l : 0;
+  ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x0, ty, FW, 9);
   ctx.fillStyle = hurry ? (Math.sin(time * 24) > 0 ? '#ff3b5c' : '#ffffff') : def.col;
-  ctx.fillRect(0, ty, W * k, 9);
-  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5;
-  ctx.fillRect(W * k - 30, ty, 30, 9);
-  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-  // 마지막 3초: 화면 가장자리 붉은 맥동 + 큰 숫자
+  ctx.fillRect(x0, ty, FW * k, 9);
+  // 마지막 3초: 화면 가장자리 붉은 맥동 + 연출 띠에 큰 숫자
   if (hurry && c.left > 0) {
     const fr = c.left - Math.floor(c.left);
-    const rg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.7);
-    rg.addColorStop(0, 'rgba(255,0,60,0)'); rg.addColorStop(1, `rgba(255,0,60,${(0.15 + fr * 0.3).toFixed(3)})`);
-    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
-    ctx.save();
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.translate(W / 2, H * 0.5); ctx.scale(0.8 + fr * 0.7, 0.8 + fr * 0.7);
-    ctx.globalAlpha = 0.12 + fr * 0.35;
-    ctx.font = `${Math.round(H * 0.3)}px ${F_NUM}`;
-    outlined(String(Math.ceil(c.left)), 0, 0, '#ff3b5c', H * 0.02, '#ffffff');
-    ctx.restore();
+    const rg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.38, W / 2, H / 2, Math.max(W, H) * 0.7);
+    rg.addColorStop(0, 'rgba(255,0,60,0)'); rg.addColorStop(1, `rgba(255,0,60,${(0.12 + fr * 0.25).toFixed(3)})`);
+    ctx.fillStyle = rg; fillScreen();
+    if (!bigFxActive() && !banners.length) {
+      const z = zone();
+      ctx.save();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.translate(W / 2, z.cy); ctx.scale(0.8 + fr * 0.4, 0.8 + fr * 0.4);
+      ctx.globalAlpha = 0.25 + fr * 0.35;
+      ctx.font = `${Math.round(z.h * 0.8)}px ${F_NUM}`;
+      outlined(String(Math.ceil(c.left)), 0, 0, '#ff3b5c', z.h * 0.05, '#ffffff');
+      ctx.restore();
+    }
   }
-  // 패널
+  // 패널 (공이 가까이 오면 흐려진다)
   const r = chPanelRect(), w = r.w, h = r.h, pp = chPanelPunch;
+  const dim = ballNear(r.x, r.y - 12, w, h + 12) ? 0.3 : 1;
+  c.dim = c.dim == null ? dim : c.dim + (dim - c.dim) * 0.25;
+  ctx.globalAlpha = c.dim;
   const ox = hurry ? Math.sin(time * 61) * 3 : 0, oy = hurry ? Math.cos(time * 53) * 2 : 0;
   ctx.translate(r.x + w / 2 + ox, r.y + h / 2 + oy);
-  ctx.scale(1 + pp * 0.12, 1 + pp * 0.12);
+  ctx.scale(1 + pp * 0.1, 1 + pp * 0.1);
   ctx.rotate(Math.sin(pp * 14) * 0.04 * pp);
   const bc = hurry && Math.sin(time * 20) > 0 ? '#ff3b5c' : def.col;
   ctx.shadowColor = bc; ctx.shadowBlur = 18 + 10 * Math.sin(time * 8) + pp * 30;
@@ -3473,7 +3607,6 @@ function drawChallengeHUD() {
   ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, 14); ctx.fill();
   ctx.shadowBlur = 0;
   ctx.strokeStyle = bc; ctx.lineWidth = 4; ctx.stroke();
-  // 반짝 지나가는 하이라이트
   ctx.save();
   ctx.clip();
   const shx = ((time * 0.9) % 1.8 - 0.4) * w * 1.3 - w / 2;
@@ -3481,199 +3614,211 @@ function drawChallengeHUD() {
   hl.addColorStop(0, 'rgba(255,255,255,0)'); hl.addColorStop(0.5, 'rgba(255,255,255,0.16)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = hl; ctx.fillRect(-w / 2, -h / 2, w, h);
   ctx.restore();
-  // "CHALLENGE" 탭
+  // 탭
+  const tab = st.chStreak > 0 ? `CHALLENGE · x${st.chStreak + 1}` : 'CHALLENGE';
   ctx.fillStyle = bc;
-  ctx.beginPath(); ctx.roundRect(-w / 2 + 12, -h / 2 - 11, 104, 20, 6); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(-w / 2 + 12, -h / 2 - 11, 112, 20, 6); ctx.fill();
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = `11px ${F_NUM}`; ctx.fillStyle = '#12001f';
-  ctx.fillText(st.chStreak > 0 ? `CHALLENGE · x${st.chStreak + 1}` : 'CHALLENGE', -w / 2 + 64, -h / 2 - 1);
-  // 아이콘
-  ctx.font = `34px sans-serif`;
-  ctx.fillText(def.icon, -w / 2 + 30, -4 + Math.sin(time * 6) * 2);
-  // 제목 / 목표
-  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-  ctx.font = `15px ${F_NUM}`; outlined(def.title, -w / 2 + 56, -h / 2 + 27, def.col, 4);
-  ctx.font = `11px ${F_NUM}`; outlined(def.text(c.goal), -w / 2 + 56, -h / 2 + 45, '#ffffff', 3);
-  // 남은 시간
-  ctx.textAlign = 'right';
-  ctx.font = `${hurry ? 26 : 20}px ${F_NUM}`;
-  outlined(c.left.toFixed(1), w / 2 - 12, -h / 2 + 32, hurry ? '#ff3b5c' : '#ffffff', 5);
+  fitFont(11, tab, 104); ctx.fillStyle = '#12001f';
+  ctx.fillText(tab, -w / 2 + 68, -h / 2 - 1);
+  const ih = h < 80 ? 26 : 34;
+  ctx.font = `${ih}px sans-serif`;
+  ctx.fillText(def.icon, -w / 2 + 28, -2 + Math.sin(time * 6) * 2);
+  // 제목 / 목표 / 남은 시간
+  const tx = -w / 2 + 52, tw = w - 52 - 12;
+  ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+  const tsz = hurry ? 24 : 19;
+  ctx.font = `${tsz}px ${F_NUM}`;
+  const tTxt = c.left.toFixed(1);
+  const timeW = ctx.measureText(tTxt).width + 8;
+  outlined(tTxt, w / 2 - 12, -h / 2 + 30, hurry ? '#ff3b5c' : '#ffffff', 5);
+  ctx.textAlign = 'left';
+  fitFont(15, def.title, tw - timeW); outlined(def.title, tx, -h / 2 + 27, def.col, 4);
+  const goalTxt = def.text(c.goal);
+  fitFont(11, goalTxt, tw); outlined(goalTxt, tx, -h / 2 + 45, '#ffffff', 3);
   // 진행 바 + 숫자
-  const bx = -w / 2 + 56, bw = w - 56 - 12, by = h / 2 - 24, pk = c.prog / c.goal;
-  ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.beginPath(); ctx.roundRect(bx, by, bw, 12, 6); ctx.fill();
+  const bx = tx, bw = tw, by = h / 2 - 22, pk = c.prog / c.goal;
+  ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.beginPath(); ctx.roundRect(bx, by, bw, 11, 6); ctx.fill();
   if (pk > 0) {
     const pg = ctx.createLinearGradient(bx, 0, bx + bw, 0);
     pg.addColorStop(0, def.col); pg.addColorStop(1, '#ffffff');
-    ctx.fillStyle = pg; ctx.beginPath(); ctx.roundRect(bx, by, Math.max(12, bw * pk), 12, 6); ctx.fill();
+    ctx.fillStyle = pg; ctx.beginPath(); ctx.roundRect(bx, by, Math.max(11, bw * pk), 11, 6); ctx.fill();
   }
   ctx.font = `12px ${F_NUM}`; ctx.textAlign = 'right';
   outlined(`${chFmt(def, c.prog)} / ${chFmt(def, c.goal)}`, w / 2 - 12, by - 4, '#ffffff', 4);
   ctx.restore();
 }
 
-// 등장 연출: 어두워짐 → 사선 띠가 펼쳐짐 → CHALLENGE 도장 → 목표 → 패널로 날아감
+// 등장 연출: 연출 띠에서 사선 띠가 펼쳐짐 → CHALLENGE 도장 → 목표 → 패널로 날아감
+// (화면 전체를 어둡게 하지 않는다 → 공과 착지 지점이 계속 보인다)
 function drawChIntro() {
   const c = st.ch;
   if (!c || c.phase !== 'intro' || mode !== 'play') return;
-  const t = c.t, def = c.def;
+  const t = c.t, def = c.def, z = zone();
   const flyK = smooth(clamp((t - (CH_INTRO - CH_FLY)) / CH_FLY, 0, 1));
   ctx.save();
-  ctx.fillStyle = `rgba(10,0,25,${(0.5 * (1 - flyK)).toFixed(3)})`; ctx.fillRect(0, 0, W, H);
   const pr = chPanelRect();
-  const cx = lerp(W / 2, pr.x + pr.w / 2, flyK), cy = lerp(H * 0.46, pr.y + pr.h / 2, flyK);
+  const cx = lerp(W / 2, pr.x + pr.w / 2, flyK), cy = lerp(z.cy, pr.y + pr.h / 2, flyK);
   ctx.translate(cx, cy); ctx.scale(lerp(1, 0.25, flyK), lerp(1, 0.25, flyK));
   ctx.globalAlpha = 1 - flyK * 0.6;
-  const fs = clamp(W * 0.085, 42, 104), bh = fs * 2.7;
-  // 띠
+  const fs = Math.min(clamp(W * 0.085, 34, 104), z.h / 2.7), bh = fs * 2.7;
   ctx.save();
-  ctx.rotate(-0.07);
-  const open = smooth(clamp(t / 0.2, 0, 1)), bw = W * 1.7 * open;
+  ctx.rotate(-0.05);
+  const open = smooth(clamp(t / 0.2, 0, 1)), bw = (W + 200) * open;
   const bg = ctx.createLinearGradient(0, -bh / 2, 0, bh / 2);
-  bg.addColorStop(0, 'rgba(40,0,70,0.95)'); bg.addColorStop(0.5, 'rgba(90,10,120,0.95)'); bg.addColorStop(1, 'rgba(40,0,70,0.95)');
+  bg.addColorStop(0, 'rgba(40,0,70,0.9)'); bg.addColorStop(0.5, 'rgba(90,10,120,0.9)'); bg.addColorStop(1, 'rgba(40,0,70,0.9)');
   ctx.fillStyle = bg; ctx.fillRect(-bw / 2, -bh / 2, bw, bh);
-  hazardTape(0, -bh / 2, bw, 16, def.col, 260);
-  hazardTape(0, bh / 2, bw, 16, def.col, -260);
-  ctx.restore();
+  hazardTape(0, -bh / 2, bw, Math.max(8, fs * 0.16), def.col, 260);
+  hazardTape(0, bh / 2, bw, Math.max(8, fs * 0.16), def.col, -260);
+  ctx.beginPath(); ctx.rect(-bw / 2, -bh / 2, bw, bh); ctx.clip();
   sunRays(0, -fs * 0.35, fs * 3.2, 14, def.col, 0.4 * open, 1.4);
-  ctx.textAlign = 'center'; ctx.lineJoin = 'round';
-  // 도장
+  ctx.restore();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   const sk = clamp((t - 0.1) / 0.2, 0, 1);
   if (sk > 0) {
     ctx.save();
-    const sc = lerp(3.4, 1, sk) * (1 + Math.max(0, 0.3 - Math.abs(t - 0.35)) * 0.5);
-    ctx.translate(0, -fs * 0.35); ctx.rotate(-0.07 + (1 - sk) * 0.3); ctx.scale(sc, sc);
+    const sc = lerp(2.2, 1, sk);
+    ctx.translate(0, -fs * 0.42); ctx.rotate(-0.05 + (1 - sk) * 0.25); ctx.scale(sc, sc);
     ctx.globalAlpha *= sk;
-    ctx.font = `${fs}px ${F_NUM}`;
+    const ss = fitFont(fs, 'CHALLENGE!', W * 0.88);
     const tw = ctx.measureText('CHALLENGE!').width;
     const g = ctx.createLinearGradient(-tw / 2, 0, tw / 2, 0);
     g.addColorStop(0, '#ffe36a'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, def.col);
-    ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowOffsetY = 8;
-    outlined('CHALLENGE!', 0, 0, g, fs * 0.17);
+    ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowOffsetY = 6;
+    outlined('CHALLENGE!', 0, 0, g, ss * 0.17);
     ctx.restore();
   }
-  // 목표
   const ok = clamp((t - 0.4) / 0.25, 0, 1);
   if (ok > 0) {
     const slide = (1 - easeOutBack(ok)) * W * 0.4;
     ctx.globalAlpha *= ok;
-    ctx.font = `${fs * 0.46}px ${F_NUM}`;
-    outlined(`${def.icon} ${def.title}`, slide, fs * 0.38, def.col, fs * 0.08);
-    ctx.font = `${fs * 0.3}px ${F_NUM}`;
-    outlined(`${def.text(c.goal)}  ·  ${c.dur}s`, -slide * 0.6, fs * 0.82, '#ffffff', 6);
+    const t1 = `${def.icon} ${def.title}`, t2 = `${def.text(c.goal)}  ·  ${c.dur}s`;
+    const s1 = fitFont(fs * 0.46, t1, W * 0.9);
+    outlined(t1, slide, fs * 0.42, def.col, Math.max(4, s1 * 0.16));
+    fitFont(fs * 0.3, t2, W * 0.9);
+    outlined(t2, -slide * 0.6, fs * 0.86, '#ffffff', 5);
   }
   ctx.restore();
 }
 
-// CLEAR / FAILED 도장
+// CLEAR / FAILED 도장 (연출 띠 안)
 function drawChFx() {
   if (mode !== 'play' && mode !== 'dead') return;
+  const z = zone();
   for (const f of chFx) {
     const t = f.t, out = clamp((f.dur - t) / 0.45, 0, 1);
-    const fs = clamp(W * 0.11, 54, 136);
+    const fs = Math.min(clamp(W * 0.11, 44, 130), z.h / 2.1);
     ctx.save();
-    ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     if (f.type === 'clear') {
-      const cy = H * 0.38;
+      const cy = z.cy;
       ctx.globalAlpha = out;
-      sunRays(W / 2, cy, Math.max(W, H) * 0.75, 18, '#ffe36a', 0.45 * out, 0.9);
-      sunRays(W / 2, cy, Math.max(W, H) * 0.5, 9, f.col, 0.3 * out, -1.5);
+      // 광선은 띠 안에만
+      ctx.save();
+      const bandH = z.h * 1.15;
+      const fade = ctx.createLinearGradient(0, cy - bandH / 2, 0, cy + bandH / 2);
+      ctx.beginPath(); ctx.rect(-SAFE.l, cy - bandH / 2, FW, bandH); ctx.clip();
+      sunRays(W / 2, cy, W * 0.7, 18, '#ffe36a', 0.4 * out, 0.9);
+      sunRays(W / 2, cy, W * 0.45, 9, f.col, 0.28 * out, -1.5);
+      ctx.restore();
+      // 제목 줄
+      const head = f.streak > 1 ? `${f.icon} ${f.title} · 🔥 STREAK x${f.streak}` : `${f.icon} ${f.title}`;
+      const hs = fitFont(fs * 0.26, head, W * 0.9);
+      outlined(head, W / 2, cy - fs * 0.82, f.streak > 1 ? '#ff9a3d' : f.col, Math.max(4, hs * 0.2));
+      // 도장
       const sk = clamp(t / 0.22, 0, 1);
       ctx.save();
-      ctx.translate(W / 2, cy);
-      const sc = sk < 1 ? lerp(3, 1, easeOutBack(sk)) : 1 + Math.sin(t * 9) * 0.03;
-      ctx.rotate(-0.08 + Math.sin(t * 5) * 0.02); ctx.scale(sc, sc);
-      ctx.font = `${fs}px ${F_NUM}`;
+      ctx.translate(W / 2, cy - fs * 0.12);
+      const sc = sk < 1 ? lerp(2.2, 1, easeOutBack(sk)) : 1 + Math.sin(t * 9) * 0.03;
+      ctx.rotate(-0.06 + Math.sin(t * 5) * 0.02); ctx.scale(sc, sc);
+      const ss = fitFont(fs, 'CLEAR!!', W * 0.8);
       const tw = ctx.measureText('CLEAR!!').width;
-      const g = ctx.createLinearGradient(-tw / 2, -fs / 2, tw / 2, fs / 2);
+      const g = ctx.createLinearGradient(-tw / 2, -ss / 2, tw / 2, ss / 2);
       g.addColorStop(0, '#fff6b0'); g.addColorStop(0.35, '#ffd84a'); g.addColorStop(0.6, '#ffffff'); g.addColorStop(1, '#ff9a2b');
-      ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowOffsetY = 10;
-      outlined('CLEAR!!', 0, 0, g, fs * 0.16);
-      ctx.shadowColor = 'transparent';
-      ctx.font = `${fs * 0.24}px ${F_NUM}`;
-      outlined(`${f.icon} ${f.title}`, 0, -fs * 0.9, f.col, 6);
-      if (f.streak > 1) {
-        ctx.font = `${fs * 0.26 * (1 + Math.sin(t * 12) * 0.06)}px ${F_NUM}`;
-        outlined(`🔥 STREAK x${f.streak}`, 0, fs * 0.5, '#ff7a2b', 6);
-      }
+      ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowOffsetY = 8;
+      outlined('CLEAR!!', 0, 0, g, ss * 0.16);
       ctx.restore();
-      const ly0 = cy + fs * (f.streak > 1 ? 0.95 : 0.7);
-      f.lines.forEach((ln, j) => {
-        const u = clamp((t - 0.5 - j * 0.15) / 0.2, 0, 1);
-        if (u <= 0) return;
+      // 보상 2줄 (차례로 미끄러져 들어옴)
+      const rows = [f.lines.slice(0, 2).join('  ·  '), f.lines.slice(2).join('  ·  ')];
+      rows.forEach((ln, j) => {
+        const u = clamp((t - 0.5 - j * 0.3) / 0.22, 0, 1);
+        if (u <= 0 || !ln) return;
         const x = W / 2 + (1 - easeOutBack(u)) * W * 0.5;
-        ctx.font = `${fs * 0.24 * (1 + (1 - u) * 0.5)}px ${F_NUM}`;
-        outlined(ln, x, ly0 + j * fs * 0.32, j % 2 ? '#ffffff' : '#ffe36a', 6);
+        const rs = fitFont(fs * 0.24, ln, W * 0.92);
+        outlined(ln, x, cy + fs * 0.55 + j * fs * 0.32, j ? '#ffffff' : '#ffe36a', Math.max(4, rs * 0.22));
       });
     } else if (f.type === 'fail') {
-      const cy = H * 0.4 + (1 - out) * H * 0.3;
+      const dir = z.side === 'top' ? -1 : 1; // 공에서 먼 쪽으로 빠진다
+      const cy = z.cy + dir * (1 - out) * 50;
       ctx.globalAlpha = out;
       const sk = clamp(t / 0.16, 0, 1);
-      ctx.translate(W / 2 + (t < 0.4 ? Math.sin(t * 90) * 8 * (0.4 - t) : 0), cy);
-      ctx.rotate(0.1 + (1 - out) * 0.3);
-      const sc = lerp(2.2, 1, sk);
-      ctx.scale(sc, sc);
-      ctx.font = `${fs * 0.8}px ${F_NUM}`;
-      outlined('FAILED', 0, 0, '#bdb4d6', fs * 0.13, '#12001f');
-      // 금
+      ctx.translate(W / 2 + (t < 0.4 ? Math.sin(t * 90) * 8 * (0.4 - t) : 0), cy - fs * 0.1);
+      ctx.rotate(0.08 + (1 - out) * 0.2);
+      ctx.scale(lerp(1.8, 1, sk), lerp(1.8, 1, sk));
+      const ss = fitFont(fs * 0.8, 'FAILED', W * 0.7);
+      outlined('FAILED', 0, 0, '#bdb4d6', ss * 0.16, '#12001f');
       ctx.strokeStyle = '#12001f'; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.moveTo(-fs * 0.9, -fs * 0.4); ctx.lineTo(-fs * 0.3, -fs * 0.1); ctx.lineTo(-fs * 0.45, fs * 0.05); ctx.lineTo(fs * 0.2, fs * 0.2);
-      ctx.moveTo(fs * 0.3, -fs * 0.45); ctx.lineTo(fs * 0.5, -fs * 0.1); ctx.lineTo(fs * 0.9, 0); ctx.stroke();
-      ctx.font = `${fs * 0.2}px ${F_NUM}`;
-      outlined(`${f.icon} ${f.title} · ${f.txt}`, 0, fs * 0.45, '#ffffff', 5);
+      ctx.beginPath(); ctx.moveTo(-ss * 1.1, -ss * 0.4); ctx.lineTo(-ss * 0.4, -ss * 0.1); ctx.lineTo(-ss * 0.55, ss * 0.08); ctx.lineTo(ss * 0.25, ss * 0.25);
+      ctx.moveTo(ss * 0.4, -ss * 0.45); ctx.lineTo(ss * 0.6, -ss * 0.1); ctx.lineTo(ss * 1.1, 0); ctx.stroke();
+      const sub = `${f.icon} ${f.title} · ${f.txt}`;
+      fitFont(fs * 0.22, sub, W * 0.85);
+      outlined(sub, 0, ss * 0.75, '#ffffff', 5);
     }
     ctx.restore();
   }
 }
 
-// 이벤트 접근 경고 (화면 가운데 아래 WARNING 띠)
+// 이벤트 접근 경고 (연출 띠의 WARNING 테이프)
 function drawWarn() {
   const f = warnFx;
   if (!f || mode !== 'play') return;
+  const z = zone();
   const t = f.t, open = smooth(clamp(t / 0.15, 0, 1)) * smooth(clamp((f.dur - t) / 0.25, 0, 1));
-  const fs = clamp(W * 0.06, 30, 66), cy = H * 0.62, bh = fs * 2.1 * open;
+  const fs = Math.min(clamp(W * 0.06, 28, 66), z.h / 2.3), cy = z.cy, bh = fs * 2.1 * open;
   ctx.save();
-  // 붉은 맥동
   const pulse = 0.5 + 0.5 * Math.sin(t * 14);
-  const rg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
-  rg.addColorStop(0, 'rgba(255,0,40,0)'); rg.addColorStop(1, `rgba(255,0,40,${(0.3 * pulse * open).toFixed(3)})`);
-  ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = 'rgba(10,0,20,0.78)'; ctx.fillRect(0, cy - bh / 2, W, bh);
-  hazardTape(W / 2, cy - bh / 2, W, 14 * open, '#ff3b5c', 220);
-  hazardTape(W / 2, cy + bh / 2, W, 14 * open, '#ff3b5c', -220);
-  ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.globalAlpha = open;
+  const rg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.4, W / 2, H / 2, Math.max(W, H) * 0.75);
+  rg.addColorStop(0, 'rgba(255,0,40,0)'); rg.addColorStop(1, `rgba(255,0,40,${(0.25 * pulse * open).toFixed(3)})`);
+  ctx.fillStyle = rg; fillScreen();
+  ctx.fillStyle = 'rgba(10,0,20,0.72)'; ctx.fillRect(-SAFE.l, cy - bh / 2, FW, bh);
+  hazardTape(W / 2, cy - bh / 2, FW, 12 * open, '#ff3b5c', 220);
+  hazardTape(W / 2, cy + bh / 2, FW, 12 * open, '#ff3b5c', -220);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.globalAlpha = open;
   if (Math.sin(t * 22) > -0.4) {
-    ctx.font = `${fs}px ${F_NUM}`;
-    outlined('⚠ WARNING ⚠', W / 2, cy + fs * 0.05, '#ff3b5c', fs * 0.16, '#ffffff');
+    const ws = fitFont(fs, '⚠ WARNING ⚠', W * 0.9);
+    outlined('⚠ WARNING ⚠', W / 2, cy - fs * 0.22, '#ff3b5c', ws * 0.16, '#ffffff');
   }
-  ctx.font = `${fs * 0.32}px ${F_NUM}`;
+  fitFont(fs * 0.34, f.def.warn, W * 0.9);
   outlined(f.def.warn, W / 2, cy + fs * 0.55, '#ffffff', 5);
   ctx.restore();
 }
 
-// 이벤트 진입 타이틀 카드 (왼쪽에서 들어와 오른쪽으로 빠짐)
+// 이벤트 진입 타이틀 카드 (연출 띠. 왼쪽에서 들어와 오른쪽으로 빠짐)
 function drawCine() {
   const f = cine;
   if (!f || mode !== 'play') return;
+  const z = zone();
   const t = f.t, inK = clamp(t / 0.22, 0, 1), outK = clamp((t - (f.dur - 0.3)) / 0.3, 0, 1);
-  const fs = clamp(W * 0.075, 40, 96), cy = H * 0.6;
-  const x = W / 2 + (1 - easeOutBack(inK)) * -W + smooth(outK) * W * 1.2 + (t - 0.22) * 20;
+  let fs = Math.min(clamp(W * 0.075, 34, 96), z.h / 1.9);
   ctx.save();
-  ctx.translate(x, cy); ctx.rotate(-0.06);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  fs = fitFont(fs, f.def.title, W * 0.78);
+  const x = W / 2 + (1 - easeOutBack(inK)) * -W + smooth(outK) * W * 1.2 + (t - 0.22) * 20;
+  ctx.translate(x, z.cy); ctx.rotate(-0.05);
   ctx.globalAlpha = 1 - outK * 0.5;
-  // 기울어진 띠
-  const bw = Math.max(W * 0.9, fs * 7), bh = fs * 1.75;
+  const bw = W + fs * 2, bh = fs * 1.75, sk = fs * 0.5;
   ctx.fillStyle = f.def.col;
-  ctx.beginPath(); ctx.moveTo(-bw / 2 + fs * 0.6, -bh / 2); ctx.lineTo(bw / 2 + fs * 0.6, -bh / 2); ctx.lineTo(bw / 2 - fs * 0.6, bh / 2); ctx.lineTo(-bw / 2 - fs * 0.6, bh / 2); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-bw / 2 + sk, -bh / 2); ctx.lineTo(bw / 2 + sk, -bh / 2); ctx.lineTo(bw / 2 - sk, bh / 2); ctx.lineTo(-bw / 2 - sk, bh / 2); ctx.closePath(); ctx.fill();
   ctx.fillStyle = 'rgba(10,0,25,0.85)';
-  ctx.beginPath(); ctx.moveTo(-bw / 2 + fs * 0.6 + 10, -bh / 2 + 10); ctx.lineTo(bw / 2 + fs * 0.6 - 10, -bh / 2 + 10); ctx.lineTo(bw / 2 - fs * 0.6 - 10, bh / 2 - 10); ctx.lineTo(-bw / 2 - fs * 0.6 + 10, bh / 2 - 10); ctx.closePath(); ctx.fill();
-  ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+  const i = Math.max(5, fs * 0.1);
+  ctx.beginPath(); ctx.moveTo(-bw / 2 + sk + i, -bh / 2 + i); ctx.lineTo(bw / 2 + sk - i, -bh / 2 + i); ctx.lineTo(bw / 2 - sk - i, bh / 2 - i); ctx.lineTo(-bw / 2 - sk + i, bh / 2 - i); ctx.closePath(); ctx.fill();
   ctx.font = `${fs}px ${F_NUM}`;
   const tw = ctx.measureText(f.def.title).width;
   const g = ctx.createLinearGradient(-tw / 2, 0, tw / 2, 0);
   g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, f.def.col); g.addColorStop(1, '#ffffff');
-  outlined(f.def.title, 0, fs * 0.12, g, fs * 0.14);
-  ctx.font = `${fs * 0.24}px ${F_NUM}`;
-  outlined(f.def.sub, 0, fs * 0.58, '#ffffff', 5);
+  outlined(f.def.title, 0, -fs * 0.16, g, fs * 0.14);
+  fitFont(fs * 0.24, f.def.sub, W * 0.85);
+  outlined(f.def.sub, 0, fs * 0.5, '#ffffff', 5);
   ctx.restore();
 }
 
@@ -4447,7 +4592,8 @@ window.MochiRush = {
   render() { render(1 / 60); },
   get fx() {
     const c = chFx.find(f => f.type === 'clear'), f = chFx.find(q => q.type === 'fail');
-    return { clearT: c ? c.t : 0, failT: f ? f.t : 0, warn: warnFx ? warnFx.t : 0, cine: !!cine };
+    const z = zone(), b = p ? worldToScreen(p.x, p.y) : null, pl = pred ? worldToScreen(pred.x, pred.y) : null;
+    return { clearT: c ? c.t : 0, failT: f ? f.t : 0, warn: warnFx ? warnFx.t : 0, cine: !!cine, a: fxZone.a, big: bigFxActive(), banner: banners.length > 0, zone: z, ball: b, land: pl, pops: pops.map(q => q.y), FH, SAFE };
   },
   // 테스트용: 챌린지 즉시 시작 (id 생략 시 랜덤)
   challenge(id) {
