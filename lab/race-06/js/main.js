@@ -162,6 +162,7 @@
   }
   function requestJump() { if (LAB.state === 'play' && race && race.phase !== 'countdown') race.player.jumpReq = 0.12; }
   LAB.nextCtl = () => { const L = CFG_SCHEMA.find(s => s.key === 'ctlMode').options; Config.set('ctlMode', L[(L.indexOf(CFG.ctlMode) + 1) % 3]); ctl.reset(); refreshJumpBtn(); refreshTitleMeta(); pop('조작 ' + CFG.ctlMode, '#ffe25a', 34); Panel.quick(); };
+  LAB.nextBgm = () => { const L = Config.schema('bgmTrack').options; Sfx.init(); Config.set('bgmTrack', L[(L.indexOf(CFG.bgmTrack) + 1) % L.length]); Panel.toast(`♪ 배경음 ${L.indexOf(CFG.bgmTrack) + 1}/${L.length} · ${CFG.bgmTrack}${CFG.sound ? '' : ' (사운드 꺼짐)'}`); refreshTitleMeta(); };
   function toggleBody() { Config.set('body', !CFG.body); pop('몸싸움 ' + (CFG.body ? 'ON' : 'OFF'), CFG.body ? '#ffb02b' : '#ffffff', 30); Panel.quick(); }
   function toggleJump() { Config.set('manualJump', !CFG.manualJump); refreshJumpBtn(); pop('수동 점프 ' + (CFG.manualJump ? 'ON' : 'OFF'), CFG.manualJump ? '#3dff7a' : '#ffffff', 30); Panel.quick(); }
 
@@ -191,6 +192,7 @@
     else if (/^Digit[1-5]$/.test(c) && CFG.items && CFG.itemBar) { if (!e.repeat) giveItem(ITEM_IDS[c[5] - 1]); }
     else if (c === 'KeyS' || c === 'ArrowDown') { e.preventDefault(); brake = LAB.state === 'play'; }
     else if (c === 'KeyC' && !e.repeat) LAB.nextCtl();
+    else if (c === 'KeyM' && !e.repeat) LAB.nextBgm();
     else if (c === 'KeyJ' && !e.repeat) toggleJump();
     else if (c === 'KeyB' && !e.repeat) toggleBody();
     else if (c === 'KeyL' && !e.repeat) openPanel();
@@ -203,7 +205,7 @@
   // ---------- 메인 루프 ----------
   let autopilot = null; // 테스트용: 플레이어를 AI 두뇌로 운전
   function tickFrame(rdt) {
-    View.time += rdt;
+    View.time += rdt; Sfx.track();
     let dt = rdt;
     const running = LAB.state === 'play' || (LAB.state === 'result' && race);
     if (!running) dt = 0;
@@ -254,7 +256,7 @@
     AUTO: '<div><b>저절로 달린다</b> 버튼은 하나! (Space · 화면 터치)</div><div><b>땅에서 누르기</b> 점프 — 뒤에서 오는 강자를 뛰어넘기</div><div><b>공중에서 꾹 → 착지 직전에 떼기</b> PERFECT → 가속 + <span class="hl">⚡ CRASH POWER</span></div>',
     CLASSIC: '<div><b>꾹 누르기</b> (Space · 클릭 · 화면 터치) 지상 가속 / 공중 차지</div><div><b>착지 직전에 떼기</b> PERFECT → 가속 + <span class="hl">⚡ CRASH POWER</span></div><div><b>W · ↑ · JUMP 버튼</b> 수동 점프 (지상) — 뒤에서 오는 강자를 뛰어넘기</div>',
   };
-  function refreshTitleMeta() { $('howCtl').innerHTML = HOW[isAuto() ? 'AUTO' : 'CLASSIC']; $('titlePresets').replaceChildren(Panel.presetRow(refreshTitleMeta)); $('titleMeta').textContent = `AI 아이템 ${Config.itemPresetName()} · Seed ${CFG.seed}${CFG.seedLock ? ' (고정)' : ''} · ${CFG.preset} · CRASH ${CFG.crashMode} · 수동 점프 ${CFG.manualJump ? 'ON' : 'OFF'} · 몸싸움 ${CFG.body ? 'ON' : 'OFF'} · 참가 ${CFG.racers}명`; }
+  function refreshTitleMeta() { $('howCtl').innerHTML = HOW[isAuto() ? 'AUTO' : 'CLASSIC']; $('titlePresets').replaceChildren(Panel.presetRow(refreshTitleMeta)); $('titleMeta').textContent = `AI 아이템 ${Config.itemPresetName()} · Seed ${CFG.seed}${CFG.seedLock ? ' (고정)' : ''} · ${CFG.preset} · CRASH ${CFG.crashMode} · 수동 점프 ${CFG.manualJump ? 'ON' : 'OFF'} · 몸싸움 ${CFG.body ? 'ON' : 'OFF'} · 참가 ${CFG.racers}명 · ♪ ${CFG.bgmTrack} (M 키로 변경)`; }
   refreshTitleMeta();
   show('title'); setHud(false);
   requestAnimationFrame(frame);

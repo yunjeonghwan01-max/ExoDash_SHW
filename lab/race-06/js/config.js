@@ -178,6 +178,7 @@ const CFG_SCHEMA = [
   { tab: 'RACE', key: 'finishFx', type: 'bool', def: true, apply: 'live', label: '결승선 연출', desc: '접근 구간 관중석 · 함성 · 심장박동 · 하늘 변화 · 생존 안내 · 통과 연출. OFF면 LAB 01 표시만.' },
   { tab: 'SYSTEM', key: 'hudDetail', type: 'bool', def: true, apply: 'live', label: 'HUD 상세 정보', desc: '앞뒤 경쟁자와의 속도차 · 점프 쿨다운 · 강화 상태 표시.' },
   { tab: 'SYSTEM', key: 'debug', type: 'bool', def: false, apply: 'live', label: '디버그 정보', desc: 'FPS · 판정 원 · AI별 역할/성향/현재 행동/대상/기억을 화면에 표시.' },
+  { tab: 'SYSTEM', key: 'bgmTrack', type: 'select', options: ['ORIGINAL', 'NEON', 'POP', 'DRUM', 'FUNK'], def: 'ORIGINAL', apply: 'live', label: '배경음', desc: 'M 키로도 바꾼다. NEON 신스웨이브 · POP 귀여운 칩튠 · DRUM 긴박한 드럼앤베이스 · FUNK 그루브.' },
   { tab: 'SYSTEM', key: 'sfxRec', type: 'bool', def: true, apply: 'live', label: '새 효과음', desc: 'ElevenLabs SFX v3로 만든 효과음 12종. OFF면 예전 전자음. 게임 중에 바꿔 비교할 수 있다.' },
   { tab: 'SYSTEM', key: 'sound', type: 'bool', def: true, apply: 'live', label: '사운드', desc: '효과음과 배경음.' },
 ];
@@ -200,7 +201,7 @@ const ITEM_PRESETS = {
   CHAOS: { desc: '큐브 10초마다 + 마구 쓴다', set: { itemEarly: 0, cubeFirst: 4, cubeEvery: 10, itemAct: 1.8, itemAtk: 1.5, itemCombo: 1.5, itemFocus: 3 } },
 };
 const ITEM_PRESET_KEYS = [...CFG_SCHEMA.filter(s => s.ai).map(s => s.key), 'cubeFirst', 'cubeEvery'];
-const PRESET_KEEP = ['sound', 'sfxRec', 'hudDetail', 'debug', 'vibrate', 'seed', 'seedLock', 'preset', ...CFG_SCHEMA.filter(s => ['ITEM', 'BIOME', 'COIN'].includes(s.tab) || s.ctl).map(s => s.key)]; // 취향·지형·아이템·바이옴·코인 실험값은 프리셋이 건드리지 않는다
+const PRESET_KEEP = ['sound', 'bgmTrack', 'sfxRec', 'hudDetail', 'debug', 'vibrate', 'seed', 'seedLock', 'preset', ...CFG_SCHEMA.filter(s => ['ITEM', 'BIOME', 'COIN'].includes(s.tab) || s.ctl).map(s => s.key)]; // 취향·지형·아이템·바이옴·코인 실험값은 프리셋이 건드리지 않는다
 
 const CFG_KEY = LS_PREFIX + 'cfg.v1';
 const CFG_SLOTS_KEY = LS_PREFIX + 'slots.v1';

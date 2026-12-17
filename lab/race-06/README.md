@@ -4,7 +4,7 @@
 
 - 주소: `https://yunjeonghwan01-max.github.io/ExoDash_SHW/lab/race-06/`
 - 저장 키: `exodashLab.race06.*` (전시판 `mochiRush.*` / `ballRush.*` 키와 Firebase 랭킹은 사용하지 않음)
-- 전시판 파일은 BGM(`../../assets/audio/bgm.mp3`)만 읽기 전용으로 참조
+- 전시판 파일은 ORIGINAL BGM(`../../assets/audio/bgm.mp3`)만 읽기 전용으로 참조
 
 LAB 01 ~ LAB 05는 비교용으로 그대로 남아 있고, 저장 데이터도 서로 다릅니다.
 조작 방식을 `CLASSIC`으로, 점프 추진 두 값을 0으로 바꾸면 같은 Seed · 같은 입력에서 LAB 05와 결과가 똑같습니다 (테스트로 확인).
@@ -41,6 +41,9 @@ LAB 01 ~ LAB 05는 비교용으로 그대로 남아 있고, 저장 데이터도 
 ## 효과음 (lab06e)
 `js/samples.js`: ElevenLabs SFX v3(`eleven_text_to_sound_v3`)로 만든 12종(점프 · PERFECT · 가속/감속 발판 · CRASH · 피격 · 하트 손실 · 코인 · 약탈 · 결승선 · 미사일 · 소리폭탄). `['데이터', 시작(s), 크기]`에서 마지막 숫자가 음량입니다.
 나머지 소리는 `js/audio.js`의 합성음입니다. `LAB › SYSTEM › 새 효과음`을 끄거나 파일이 없으면 12종도 예전 합성음으로 납니다.
+
+## 배경음 (lab06f)
+**M** 키 또는 `LAB › SYSTEM › 배경음`: ORIGINAL(전시판) → NEON → POP → DRUM → FUNK. 새 4곡은 ElevenLabs Music v2로 만들었고 `bgm/*.js`에 mp3가 base64로 들어 있습니다(file:// 에서도 재생). 고른 곡만 불러오고, 마디 단위로 반복합니다(`js/audio.js`의 `BGMS`).
 
 ## 바이옴 (LAB 05)
 R1은 ORIGINAL, 그다음 다섯 곳이 섞여 나오고 이후 여섯 곳을 다시 섞습니다. 결승선이 경계이고, 물리와 기믹은 **각 레이서가 있는 위치**로 정해집니다.
