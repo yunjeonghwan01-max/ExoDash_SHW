@@ -21,7 +21,7 @@ const MISSILE_R = 22;           // 로켓 반지름. 바닥에 붙어 달리므�
 const CUBE_R = 62;              // 큐브 획득 거리 (빠르게 지나가도 먹히도록 넉넉하게)
 const BAG_MAX = 2;
 // 큐브 확률 (니트로 / 버블 / 미사일 / 소리폭탄 / 은신). 순위 확률 × 역할 선호 → 합이 100%가 되게 나눈다
-const RANK_ODDS = { LEAD: [15, 45, 0, 25, 15], SAFE: [20, 25, 20, 20, 15], CUT: [20, 25, 20, 20, 15], OUT: [30, 10, 30, 10, 20], TAIL: [40, 5, 25, 5, 25] };
+const RANK_ODDS = { LEAD: [10, 25, 0, 50, 15], SAFE: [20, 25, 20, 20, 15], CUT: [20, 25, 20, 20, 15], OUT: [30, 10, 30, 10, 20], TAIL: [40, 5, 25, 5, 25] };
 const ROLE_ODDS = { NORMAL: [1, 1, 1, 1, 1], RIVAL: [1.3, 1, 1.2, 0.7, 1.1], JOKER: [0.8, 0.5, 1.4, 2, 1.1], HIDDEN: [1.6, 0.7, 0.7, 0.5, 1.6] };
 
 // 점 (px,py)에서 선분까지의 거리² — 한 프레임에 지나간 길 전체로 판정한다
@@ -96,11 +96,10 @@ class ItemSystem {
       if (r.cast && (r.cast.t += dt) >= r.cast.T) { const id = r.cast.id; r.cast = null; this.fire(r, id); }
       let th = 1;
       for (const id of Object.keys(r.fx)) {
-        const e = r.fx[id]; if (!e) continue;
-        if (id === 'nitro' && (r.fx.stun || r.fx.shock)) continue;   // 굳거나 스턴인 동안 니트로는 멈춰 있다가 이어진다
+        const e = r.fx[id];
         if (id === 'stun' && !e.down) { if (r.grounded) e.down = true; else { th = 0; continue; } }   // 스턴은 떨어진 순간부터 센다
         e.t += dt;
-        if (e.t >= e.T) { this.end(r, id, 'time'); if (id === 'shock') { this.blast(r, e); th = 0; } continue; }
+        if (e.t >= e.T) { this.end(r, id, 'time'); if (id === 'stun' || id === 'slow') r.safeT = this.race.time + CFG.itemSafe; continue; }
         if (id === 'slow') th *= 0.3;
         else if (id === 'stun') th = 0;
         else if (id === 'stealth') th *= 1 + CFG.stealthSpd;
@@ -113,7 +112,9 @@ class ItemSystem {
   move(dt) { this.moveMissiles(dt); this.moveCubes(dt); }
 
   // 맞을 수 있는 상태인가 (출발 보호 · 탈선 · CRASH 무적 제외). 은신 중에도 아이템은 맞는다
-  hittable(r, owner) { return r !== owner && r.alive && !r.shielded; }
+  // 아이템에 맞아 느려진 동안과 풀린 뒤 itemSafe초는 다시 맞지 않는다 (연속 피격 방지, CRASH는 그대로)
+  hittable(r, owner) { return r !== owner && r.alive && !r.shielded && !this.safe(r); }
+  safe(r) { return CFG.itemSafe > 0 && (!!r.fx.stun || !!r.fx.slow || this.race.time < r.safeT); }
 
   // ---------- 미사일: 트랙 표면을 따라 앞으로만 달린다 ----------
   launch(r) {
@@ -159,24 +160,19 @@ class ItemSystem {
       if (!this.hittable(o, r)) continue;
       const dx = o.x - r.x, dy = o.y - r.y, d = Math.hypot(dx, dy);
       if (d > rad + R || this.guard(o, r, 'sound')) continue;
-      // 먼저 그 자리에서 부들거리며 굳고(shock), 풀리는 순간 펑 하고 튕겨 나간다(blast)
-      o.fx.shock = { t: 0, T: CFG.soundShock, v0: o.vx, back: dx < 0, p: CFG.soundPow * lerp(1, 0.6, clamp(d / rad, 0, 1)) };
-      o.boostT = 0; o.resetAir();
+      const p = CFG.soundPow * lerp(1, 0.6, clamp(d / rad, 0, 1)), v0 = o.vx;
+      // 뒤쪽 상대는 뒤로, 앞쪽 상대는 위로 밀린다. 앞으로 밀어 거리 이득을 주지 않도록 원래보다 빨라질 수 없다
+      const push = dx >= 0 ? 0 : -650 * p;
+      o.vx = Math.max(Math.min(v0, 120), Math.min(v0, v0 * (1 - CFG.soundSlow) + push));
+      o.vy = Math.min(o.vy, 0) - 950 * p;
+      o.grounded = false; o.noSnapT = 0.3; o.airTime = 0.01; o.manualAir = true; o.boostT = 0; o.resetAir();
       this.end(o, 'nitro', 'hit');
+      if (CFG.soundStun > 0) o.fx.stun = { t: 0, T: CFG.soundStun };
       o.hitAt = this.race.time;
       this.race.stats.itemHit(r, o, 'sound', this.race);
       hits.push(o);
     }
     Bus.emit('boom', r, rad, hits);
-  }
-
-  blast(o, e) {
-    // 뒤쪽 상대는 뒤로, 앞쪽 상대는 위로. 원래보다 빨라지지는 않는다 (거리 이득 없음)
-    o.vx = e.back ? -350 * e.p : Math.max(0, e.v0) * (1 - CFG.soundSlow);
-    o.vy = -950 * e.p;
-    o.grounded = false; o.noSnapT = 0.3; o.airTime = 0.01; o.manualAir = true; o.resetAir();
-    if (CFG.soundStun > 0) o.fx.stun = { t: 0, T: CFG.soundStun };
-    Bus.emit('blast', o, e);
   }
 
   // ---------- 큐브: 시간마다 앞쪽에 한 묶음. 개체마다 따로 먹는다 (누가 먹어도 남의 큐브는 그대로) ----------

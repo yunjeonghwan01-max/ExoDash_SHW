@@ -61,7 +61,7 @@ class Racer {
     this.boostT = 0;                        // ⚡ 강화 상태 (PERFECT · BOOST 패드 직후)
     this.derailT = 0; this.recoverT = 0; this.preCrashV = 0;
     this.bag = []; this.cast = null; this.fx = {}; this.itemThrust = 1; // 아이템 (items.js)
-    this.guardBy = 0; this.guardT = -9; this.slowBy = 0; this.slowAt = -99; this.hitAt = -99; // hitAt: 아이템 · CRASH에 마지막으로 맞은 시각
+    this.guardBy = 0; this.guardT = -9; this.slowBy = 0; this.slowAt = -99; this.hitAt = -99; this.safeT = -99; // hitAt: 아이템 · CRASH에 마지막으로 맞은 시각
     this.slip = 0; this.slipT = 0; this.bumpT = -9; // 슬립스트림(0~1) · 마지막 몸싸움 시각
     this.thrustMul = 1; this.dragMul = 1; this.rubberMistake = 0;   // 경쟁 유지 보정 / 역할용
     this.nextFin = o.nextFin || 0;          // 다음에 통과해야 할 결승선 번호
@@ -113,10 +113,9 @@ class Racer {
     const control = this.state === 'race';
     const holding = control && this.holding;
 
-    if (this.fx.shock) { this.x0 = this.x; this.y0 = this.y; this.vx = this.vy = 0; this.pred = null; this.jelly.poke(1.5); return; }   // 소리폭탄 경직: 그 자리에 굳는다
     this.x0 = this.x; this.y0 = this.y;       // 점프의 미세 이동도 결승선·접촉 판정에 포함되도록 먼저 기록
     // 수동 점프 (지상에서만, 쿨다운). 입력은 짧게 버퍼링되어 착지 직전에 눌러도 들어간다
-    if (control && !this.fx.stun && this.jumpReq > 0 && CFG.manualJump && this.grounded && this.jumpCd <= 0) this.doJump();
+    if (control && this.jumpReq > 0 && CFG.manualJump && this.grounded && this.jumpCd <= 0) this.doJump();
 
     const n = clamp(Math.ceil(this.speed * dt / (R * 0.35)), 2, 16);
     const h = dt / n;
@@ -225,7 +224,6 @@ class Racer {
   onLanding(impact, nx, ny, airT, holding) {
     this.jelly.impulse(nx, ny, Math.min(7, impact / 220));
     const manual = this.manualAir; this.manualAir = false;
-    if (this.fx.stun && this.vx < 0) this.vx = this.vy = 0;   // 뒤로 튕긴 채 계속 굴러가지 않게
     if (airT < MIN_AIR || this.state !== 'race' || this.fx.stun) { this.resetAir(); return; }
     const tx = -ny, ty = nx;
     if (this.vx * tx + this.vy * ty > 0) { const add = impact * 0.22; this.vx += tx * add; this.vy += ty * add; }
