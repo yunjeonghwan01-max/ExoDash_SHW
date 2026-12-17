@@ -186,33 +186,49 @@ function drawTerrain(T, vb, hue, world) {          // world: 바이옴이 켜져
     ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y - 44, 7, 0, TAU); ctx.fill();
   }
 }
+// 발판: 멀리서도 보이게 높이 세운다. 색뿐 아니라 화살표 방향 · 표지판으로도 구분된다
+const PAD_LOOK = {
+  speed: { col: '#00d9ff', arrow: '#ffffff', glow: '0,217,255', label: '▶▶ BOOST', dir: 1 },
+  slow: { col: '#ff1430', arrow: '#ffe600', glow: '255,20,48', label: '◀ SLOW', dir: -1 },
+  jump: { col: '#ff2bd6', arrow: '#ffffff', glow: '255,43,214', label: 'JUMP', dir: 0 },
+};
 function drawPads(world, vb, playerId) {
-  const T = world.terrain;
+  const T = world.terrain, INK = '#12042a';
   for (const pd of world.pads) {
-    if (pd.x2 < vb.l || pd.x1 > vb.r) continue;
-    const col = pd.type === 'speed' ? '#2bf0ff' : pd.type === 'slow' ? '#ff3020' : '#ff2bd6';
+    if (pd.x2 < vb.l - 260 || pd.x1 > vb.r + 260) continue;
     if (pd.type === 'slow' && !CFG.gimCity) continue;
-    const a = pd.used.has(playerId) ? 0.4 : 1;
-    ctx.save(); ctx.globalAlpha = a; ctx.lineCap = 'round';
+    const L = PAD_LOOK[pd.type], used = pd.used.has(playerId), a = used ? 0.4 : 1, up = 120;
+    const edge = (off, rev) => { const N = Math.max(1, Math.ceil((pd.x2 - pd.x1) / STEP)); for (let i = 0; i <= N; i++) { const x = lerp(pd.x1, pd.x2, (rev ? N - i : i) / N); ctx.lineTo(x, T.heightAt(x) - off); } };
+    ctx.save(); ctx.globalAlpha = a; ctx.lineCap = ctx.lineJoin = 'round';
+    // 위로 솟는 빛의 벽
+    const yt = Math.min(T.heightAt(pd.x1), T.heightAt(pd.x2)), yb = Math.max(T.heightAt(pd.x1), T.heightAt(pd.x2)), g = ctx.createLinearGradient(0, yb, 0, yt - up);
+    g.addColorStop(0, `rgba(${L.glow},0.75)`); g.addColorStop(1, `rgba(${L.glow},0)`);
+    ctx.fillStyle = g; ctx.beginPath(); edge(up); edge(0, true); ctx.fill();
+    // 두꺼운 판
+    ctx.beginPath(); edge(22); edge(-10, true); ctx.closePath(); ctx.strokeStyle = INK; ctx.lineWidth = 10; ctx.stroke(); ctx.fillStyle = L.col; ctx.fill();
+    ctx.beginPath(); edge(19); ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; ctx.stroke();
+    // 큰 화살표 (감속은 거꾸로 흐른다)
+    const gap = 90, sh = L.dir * ((View.time * (L.dir > 0 ? 300 : 90)) % gap);
     ctx.beginPath();
-    for (let x = pd.x1; x <= pd.x2; x += STEP) { const y = T.heightAt(x) - 4; x === pd.x1 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
-    ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = col; ctx.globalAlpha = a * 0.35; ctx.lineWidth = 40; ctx.stroke();
-    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = a; ctx.lineWidth = 14; ctx.stroke();
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
-    ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = 6;
-    const shift = pd.type === 'slow' ? 40 - (View.time * 60) % 40 : (View.time * (pd.type === 'speed' ? 260 : 120)) % 40;
-    for (let x = pd.x1 + shift; x < pd.x2; x += 40) {
-      const y = T.heightAt(x), ang = Math.atan(T.slopeAt(x));
-      ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.beginPath();
-      if (pd.type === 'speed') { ctx.moveTo(-8, -30); ctx.lineTo(6, -20); ctx.lineTo(-8, -10); }
-      else if (pd.type === 'slow') { ctx.moveTo(8, -30); ctx.lineTo(-6, -20); ctx.lineTo(8, -10); }
-      else { ctx.moveTo(-10, -14); ctx.lineTo(0, -28); ctx.lineTo(10, -14); }
-      ctx.stroke(); ctx.restore();
+    for (let x = pd.x1 + 45 + sh; x < pd.x2 - 14; x += gap) {
+      if (x < pd.x1 + 18) continue;
+      const y = T.heightAt(x) - 58, s = T.slopeAt(x) * 20, d = (L.dir || 0) * 20;
+      if (L.dir) { ctx.moveTo(x - d, y - 28 - s * L.dir); ctx.lineTo(x + d, y + s * L.dir); ctx.lineTo(x - d, y + 28 - s * L.dir); }
+      else { ctx.moveTo(x - 24, y + 16); ctx.lineTo(x, y - 16); ctx.lineTo(x + 24, y + 16); }
     }
-    const cx = (pd.x1 + pd.x2) / 2, cy = T.heightAt(cx) - 70 + Math.sin(View.time * 6) * 6;
-    ctx.font = `26px ${F_NUM}`; ctx.textAlign = 'center'; ctx.lineWidth = 6; ctx.strokeStyle = '#1a0630';
-    const label = pd.type === 'speed' ? 'BOOST' : pd.type === 'slow' ? '◀ SLOW' : 'JUMP';
-    ctx.strokeText(label, cx, cy); ctx.fillStyle = col; ctx.fillText(label, cx, cy);
+    ctx.strokeStyle = INK; ctx.lineWidth = 24; ctx.stroke(); ctx.strokeStyle = L.arrow; ctx.lineWidth = 13; ctx.stroke();
+    // 표지판
+    const sx = (pd.x1 + pd.x2) / 2, sy = T.heightAt(sx) - 182 + Math.sin(View.time * 6) * 5;
+    ctx.font = `34px ${F_NUM}`; ctx.textAlign = 'center'; const w = ctx.measureText(L.label).width + 36;
+    ctx.fillStyle = L.col; ctx.strokeStyle = INK; ctx.lineWidth = 8; rrect(sx - w / 2, sy - 36, w, 50, 14); ctx.stroke(); ctx.fill();
+    ctx.lineWidth = 7; ctx.strokeText(L.label, sx, sy); ctx.fillStyle = L.arrow; ctx.fillText(L.label, sx, sy);
+    // 감속 발판 앞: 여기서 뛰면 넘는다
+    if (pd.type === 'slow' && !used && CFG.manualJump) {
+      const jx = pd.x1 - 170, jy = T.heightAt(jx), b = Math.abs(Math.sin(View.time * 5)) * 16;
+      ctx.beginPath(); ctx.moveTo(jx, jy - 26 - b); ctx.lineTo(jx, jy - 92 - b); ctx.moveTo(jx - 26, jy - 66 - b); ctx.lineTo(jx, jy - 94 - b); ctx.lineTo(jx + 26, jy - 66 - b);
+      ctx.strokeStyle = INK; ctx.lineWidth = 22; ctx.stroke(); ctx.strokeStyle = '#3dff7a'; ctx.lineWidth = 12; ctx.stroke();
+      ctx.font = `30px ${F_KR}`; ctx.strokeStyle = INK; ctx.lineWidth = 8; ctx.strokeText('점프!', jx, jy - 118 - b); ctx.fillStyle = '#3dff7a'; ctx.fillText('점프!', jx, jy - 118 - b);
+    }
     ctx.restore();
   }
 }
@@ -457,7 +473,8 @@ function drawRacer(r, race, focus, visible) {
     for (let i = 0; i < 2; i++) { ctx.strokeStyle = `rgba(255,${200 - i * 70},${90 - i * 40},${bk * (0.95 - i * 0.35)})`; ctx.lineWidth = (r.isPlayer ? 9 : 6) - i * 2; ctx.beginPath(); ctx.arc(cx - Math.cos(va) * i * 9, cy - Math.sin(va) * i * 9, rr * (1.75 + i * 0.28) + Math.sin(View.time * 30 + i) * 2, va - 0.75, va + 0.75); ctx.stroke(); }
   }
   ctx.globalCompositeOperation = 'source-over';
-  if (!RAon() || !RA.body(ctx, r, rr, path, vis.lift, visible)) {
+  const z = race.zoneOf(r);
+  if (!RAon() || !RA.body(ctx, r, rr, path, vis.lift, visible, { biome: z ? z.biome : 'ORIGINAL', terrain: T })) {
   drawCatBack(r, cx, cy, rr);
   // 몸통 (셀 셰이딩)
   const flash = r.hitFlash;

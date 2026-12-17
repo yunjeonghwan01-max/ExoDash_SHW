@@ -76,9 +76,9 @@ function drawRank(race, fs, compact) {
   if (!p.alive) { st = p.outReason === 'BREAK' ? 'DESTROYED' : 'ELIMINATED'; sc = '#ff4f6a'; }
   else if (locked) { st = '✔ QUALIFIED'; sc = '#3dff7a'; }
   else if (safe) { st = 'SURVIVE ZONE · TOP ' + CFG.surviveRank; sc = '#bfffd6'; }
-  else { st = '▼ OUT ZONE · TOP ' + CFG.surviveRank; sc = Math.sin(View.time * 10) > 0 ? '#ff4f6a' : '#ffb0bd'; }
+  else { st = heartRule(p) ? '▼ TOP ' + CFG.surviveRank + ' 밖 · ♥ −1' : '▼ OUT ZONE · TOP ' + CFG.surviveRank; sc = Math.sin(View.time * 10) > 0 ? '#ff4f6a' : '#ffb0bd'; }
   outlined(st, x + 2, y + big + fs * 0.34, sc, 4);
-  if (p.alive && (!CFG.rankElim || CFG.endless)) { ctx.font = `${fs * 0.34}px ${F_KR}`; outlined(CFG.endless ? '무한 생존 테스트' : '순위 탈락 OFF', x + 2, y + big + fs * 0.8, '#ffd84a', 3); }
+  if (p.alive && (!CFG.rankElim || CFG.endless)) { ctx.font = `${fs * 0.34}px ${F_KR}`; outlined(CFG.endless ? '무한 생존 테스트' : '순위 벌칙 OFF', x + 2, y + big + fs * 0.8, '#ffd84a', 3); }
 }
 
 function drawFinishBar(race, fs, compact) {
@@ -316,7 +316,7 @@ function drawRoundCard(fs) {
     ctx.fillStyle = `hsl(${r.hue},90%,52%)`; ctx.beginPath(); ctx.arc(cx, cy, chip / 2, 0, TAU); ctx.fill();
     ctx.lineWidth = r.isPlayer ? 4 : 2; ctx.strokeStyle = r.isPlayer ? '#fff' : '#1a0630'; ctx.stroke();
     ctx.font = `${chip * 0.5}px ${F_NUM}`;
-    outlined(r.q ? String(r.pos) : r.exempt ? '–' : '✕', cx, cy + chip * 0.18, r.q ? '#fff' : '#ff4f6a', 3);
+    outlined(r.q ? String(r.pos) : r.exempt ? '♥' : '✕', cx, cy + chip * 0.18, r.q ? '#fff' : '#ff4f6a', 3);
   });
   ctx.globalAlpha = 1;
 }
@@ -352,7 +352,7 @@ function drawCountdown(race, fs) {
   ctx.font = `${s}px ${F_NUM}`;
   outlined(c > 0 ? String(c) : 'GO', W / 2, H * 0.5 + s * 0.35, c > 0 ? '#ffffff' : '#3dff7a', 10);
   ctx.font = `${fs * 0.48}px ${F_KR}`;
-  outlined((isAuto() ? '저절로 달린다! 누르면 점프 · 공중에서 꾹, 착지 직전에 떼기 · ' : '꾹 눌러 가속 · ' + (CFG.manualJump ? 'W/↑/JUMP 점프 · ' : '')) + '결승선 TOP ' + CFG.surviveRank + ' 생존', W / 2, H * 0.5 + s * 0.35 + fs * 0.9, '#fff', 4);
+  outlined((isAuto() ? '저절로 달린다! 누르면 점프 · 공중에서 꾹, 착지 직전에 떼기 · ' : '꾹 눌러 가속 · ' + (CFG.manualJump ? 'W/↑/JUMP 점프 · ' : '')) + '결승선 TOP ' + CFG.surviveRank + (CFG.rankOut ? ' 생존' : ' 밖이면 하트 −1'), W / 2, H * 0.5 + s * 0.35 + fs * 0.9, '#fff', 4);
   ctx.restore();
 }
 function drawDebugHUD(race, fs) {

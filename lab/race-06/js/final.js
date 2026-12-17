@@ -4,6 +4,7 @@
 //  모두 실제 레이스 상태만 읽는다. 순위나 속도는 건드리지 않는다.
 // =====================================================================
 const STRETCH = 300;   // m
+const heartRule = p => CFG.rankElim && !CFG.endless && !CFG.rankOut && p.dur > 1;   // 순위 밖이어도 하트 하나로 버틸 수 있다
 const Final = {
   k: 0, left: 1e9, beatT: 0, round: -1, stat: null,
   reset() { this.k = 0; this.left = 1e9; this.beatT = 0; this.round = -1; this.stat = null; Sfx.crowd(0); },
@@ -24,9 +25,9 @@ const Final = {
     const f = race.finishFor(p), L = race.racers.filter(r => r.alive && r.nextFin === f.idx).sort((a, b) => b.x - a.x);
     const i = L.indexOf(p), done = f.order.length, rank = done + i + 1, slots = Math.min(CFG.surviveRank, race.participants(f));
     const ah = L[i - 1], bh = L[i + 1], m = o => Math.max(1, Math.round(Math.abs(o.x - p.x) / PX_PER_M)) + 'm';
-    if (rank > slots + 1) { const cut = L[slots - done - 1]; return { rank, text: `${rank - slots}명 더 제쳐야 생존${cut ? ' · ' + m(cut) : ''}`, col: '#ff4f6a', o: ah, tense: true }; }
-    if (rank === slots + 1) return { rank, text: ah ? `${ah.name}만 잡으면 생존! ${m(ah)}` : '탈락 위기!', col: '#ff4f6a', o: ah, tense: true };
-    if (rank === slots && bh) return { rank, text: `생존권 사수! 뒤에 ${bh.name} ${m(bh)}`, col: '#ffd84a', o: bh, tense: true };
+    if (rank > slots + 1) { const cut = L[slots - done - 1]; return { rank, text: `${rank - slots}명 더 제쳐야 ${heartRule(p) ? '하트를 지킨다' : '생존'}${cut ? ' · ' + m(cut) : ''}`, col: '#ff4f6a', o: ah, tense: true }; }
+    if (rank === slots + 1) return { rank, text: ah ? `${ah.name}만 잡으면 ${heartRule(p) ? '하트를 지킨다' : '생존'}! ${m(ah)}` : heartRule(p) ? '하트 위기!' : '탈락 위기!', col: '#ff4f6a', o: ah, tense: true };
+    if (rank === slots && bh) return { rank, text: `TOP ${slots} 사수! 뒤에 ${bh.name} ${m(bh)}`, col: '#ffd84a', o: bh, tense: true };
     if (rank === 1) return { rank, text: bh ? `선두를 지켜라! 뒤에 ${bh.name} ${m(bh)}` : '우승이 눈앞!', col: '#ffe14a', o: bh, tense: !!bh && p.x - bh.x < 15 * PX_PER_M };
     return { rank, text: ah ? `우승까지 ${ah.name} ${m(ah)}` : `${ordinal(rank)} 유지!`, col: '#7ff0ff', o: ah, tense: false };
   },
@@ -113,6 +114,10 @@ Bus.on('finish', (r, pos, q, f, exempt) => {
     if (CFG.finishFx && q && me && him && him.name === r.name && pos === f.order.indexOf(me) + 2 && him.t - me.t < 0.35) { tick(`${r.name} +${(him.t - me.t).toFixed(2)}초`, hsl(r.hue, 70)); pop(`${r.name}보다 ${(him.t - me.t).toFixed(2)}초 빨랐다!`, '#ffd84a', 28); }
     return;
   }
+  if (exempt && CFG.rankElim && !CFG.endless) {      // 순위 밖: 하트 하나로 버틴다
+    banner('♥ −1', `${ordinal(pos).toUpperCase()} · TOP ${CFG.surviveRank} 밖! 남은 하트 ${p.dur}개${p.dur === 1 ? ' — 마지막 기회' : ''}`, '#ff4f6a', 2.2);
+    flash('#ff3b5c', 0.4); FX.shake += 16; buzz([60, 40, 60]); sfx('hurt'); burst(r.x, r.y, 26, { min: 200, max: 900, cols: ['#ff4f6a', '#ff9aac', '#fff'], type: 'shard', size: 10, g: 1200, drag: 1, life: 1 }); return;
+  }
   if (exempt) { banner(ordinal(pos).toUpperCase() + ' · 탈락 면제', '순위 탈락 OFF / 무한 생존 모드', '#ffd84a', 1.6); return; }
   if (!q) return;                                    // 탈락 연출은 playerOut
   const slots = Math.min(CFG.surviveRank, race.participants(f) + 1), heal = CFG.finishHeal > 0 ? ' · ♥+' + CFG.finishHeal : '';
@@ -127,7 +132,7 @@ Bus.on('finish', (r, pos, q, f, exempt) => {
   if (won > 0) notes.push(`막판 ${won}명 역전!`);
   if (gap < 0.2) notes.push(`${prev.name}와 ${gap.toFixed(2)}초 차`);
   const last = pos === slots && pos > 1, clutch = won > 0 || gap < 0.2;
-  const head = pos === 1 ? '1ST! WINNER' : last ? ordinal(pos).toUpperCase() + '! 극적 생존' : ordinal(pos).toUpperCase() + '! 상위권';
+  const head = pos === 1 ? '1ST! WINNER' : last ? ordinal(pos).toUpperCase() + '! 아슬아슬 통과' : ordinal(pos).toUpperCase() + '! 상위권';
   banner(head, (notes.join(' · ') || '다음 레이스로!') + heal, pos === 1 ? '#ffd84a' : last ? '#3dff7a' : '#7ff0ff', 1.9);
   if (pos === 1) { FX.slowT = 0.4; FX.slowScale = 0.4; flash('#fff3b0', 0.5); confetti(r.x, r.y, 120, r.vx, ['#ffd84a', '#fff', '#ffb02b', '#ff4fb8', '#2bf0ff']); for (let i = 0; i < 3; i++) wave(r.x, r.y, ['#ffd84a', '#ffffff', '#ff4fb8'][i], 2400 - i * 600, 18 - i * 3); FX.shake += 12; }
   else if (last || clutch) { FX.slowT = 0.28; FX.slowScale = 0.45; flash('#d0ffe0', 0.35); confetti(r.x, r.y, 60, r.vx, ['#3dff7a', '#fff', '#ffd84a']); wave(r.x, r.y, '#3dff7a', 2000, 14); FX.shake += 8; }
@@ -137,12 +142,13 @@ Bus.on('finish', (r, pos, q, f, exempt) => {
 // 탈락: 왜, 얼마나 아깝게 떨어졌는지
 Bus.on('playerOut', (r, reason) => {
   const race = LAB.race;
-  let sub = '내구도 0';
+  let sub = '하트 0';
   if (reason === 'BREAK') { const e = [...r.mem.m.values()].filter(x => x.hitMe).sort((a, b) => b.t - a.t)[0]; if (e) sub = `${e.name}에게 부서졌다`; }
   else {
     const f = race.world.finishes.find(x => x.idx === race.curFin) || {}, cut = (f.order || []).filter(o => o.q).pop(), left = race.finLeft(r);
     sub = !cut ? '결승선 생존 순위 밖' : left < 1e8 && left > 0 ? `결승선 ${left < 10 ? left.toFixed(1) : Math.round(left)}m 앞 · 마지막 자리는 ${cut.name}` : `마지막 자리는 ${cut.name}`;
   }
+  if (reason === 'RANK' && !CFG.rankOut) sub = '마지막 하트까지 잃었다 · ' + sub;
   LAB.outText = sub;
   if (reason === 'BREAK') burst(r.x, r.y, 60, { min: 200, max: 1400, cols: [hsl(r.hue, 45), hsl(r.hue, 62), '#fff'], type: 'shard', size: 15, g: 1500, drag: 1, life: 1.4 });
   banner(reason === 'BREAK' ? 'DESTROYED' : 'ELIMINATED', sub, '#ff3b5c', 2.2);

@@ -3,7 +3,7 @@
 const assert = require('assert');
 const make = require('./sim-harness.js');
 const DT = 1 / 60;
-const base = () => { const g = make(); g.CFG.biomes = g.CFG.coins = false; g.CFG.surviveRank = 4; return g; };   // LAB 04와 같은 트랙 · 물리
+const base = () => { const g = make(); g.CFG.biomes = g.CFG.coins = false; g.CFG.surviveRank = 4; g.CFG.rankOut = true; return g; };   // LAB 04와 같은 트랙 · 물리
 let pass = 0, fail = 0;
 function test(name, fn) {
   try { fn(); pass++; console.log('  ✔ ' + name); }
@@ -884,7 +884,7 @@ const pad1 = (over = {}) => { const g = make(); Object.assign(g.CFG, { endless: 
 const hop = (mode, hold, over) => { const o = pad1(Object.assign({ ctlMode: mode }, over)); let top = 0, air = 0; o.go(1.3, t => ({ down: t < hold, after: () => { top = Math.max(top, -o.p.y - o.g.R); if (!o.p.grounded) air += DT; } })); return { top, air, land: o.land, jumps: o.p.s.jumps }; };
 
 test('CLASSIC = LAB 05와 완전히 같은 레이스 (같은 입력 · 100초) · AI도 그대로', () => {
-  const run = (mk, via) => { const g = mk(); Object.assign(g.CFG, { endless: true, surviveRank: 5 }, via ? { ctlMode: 'CLASSIC' } : {}); const race = new g.Race(616), p = race.player, b = g.mulberry32(3), ctl = via && new g.Control(); let on = true, n = 0;
+  const run = (mk, via) => { const g = mk(); Object.assign(g.CFG, { endless: true, surviveRank: 5 }, via ? { ctlMode: 'CLASSIC', spaceAir: 0, volAir: 0 } : {}); const race = new g.Race(616), p = race.player, b = g.mulberry32(3), ctl = via && new g.Control(); let on = true, n = 0;
     for (let i = 0; i < 6000; i++) { if (--n < 0) { on = !on; n = b.int(5, 90); } if (b() < 0.01) p.jumpReq = 0.12; if (via) ctl.drive(p, DT, on, false, true); else p.holding = on; race.update(DT); } return race.racers.map(r => [r.name, r.x, r.y, r.dur, r.coins].join()).join('|'); };
   assert.strictEqual(run(make, true), run(require('../../race-05/tests/sim-harness.js'), false));
 });
@@ -931,6 +931,19 @@ test('수동 감속: 지상에서만 · 완전히 멈추지 않는다 · OFF · 
 
 test('연타 10분 (6개 바이옴 · 아이템): 무작위 입력에도 값이 깨지지 않고 계속 달린다', () => {
   for (const m of ['AUTO A', 'AUTO B']) { const { g, race, p } = bio(undefined, { items: true, ctlMode: m }, 31), rng = g.mulberry32(9), ctl = new g.Control(); let d = false, n = 0, slow = 0, worst = 0; for (let i = 0; i < 60 * 300; i++) { let pr = false; if (--n < 0) { d = !d; n = rng.int(0, 40); pr = d; } ctl.drive(p, DT, d, pr, false); race.update(DT); assert(Number.isFinite(p.x + p.vy)); slow = p.vx < 400 ? slow + DT : 0; worst = Math.max(worst, slow); } assert(worst < 5, m + ' 정체 ' + worst); assert(p.s.jumps > 100); }
+});
+
+// ---------------- LAB 06b 하트 규칙 · 점프 추진 ----------------
+test('순위 밖: 즉사 대신 하트 −1로 계속 달린다 · 마지막 하트면 탈락 · 나보다 늦은 AI는 그대로 교체 · 예전 규칙도 선택 가능', () => {
+  const go = (over, dur, sec = 400) => { const g = make(); Object.assign(g.CFG, { items: false, biomes: false, coins: false, crashMode: 'OFF', finishHeal: 0 }, over); const race = new g.Race(11), p = race.player, fin = []; p.dur = dur; g.Bus.on('finish', (r, pos, q, f, ex) => { if (r === p) fin.push([pos > 5, ex, p.dur]); }); for (let i = 0; i < 60 * sec && race.phase !== 'over'; i++) { p.holding = race.time % 1 < 0.35; race.update(DT); } return { g, race, p, fin }; };
+  const a = go({}, 3); assert(a.fin.length === 3 && a.fin.every(f => f[0]), JSON.stringify(a.fin)); assert.deepStrictEqual(a.fin.map(f => [f[1], f[2]]), [[true, 2], [true, 1], [false, 0]]); assert(!a.p.alive && a.race.stats.elimCause === 'RANK' && a.race.stats.rounds.length === 3 && a.race.racers.some(r => r.outReason === 'RANK' || r.nextFin === 3), JSON.stringify(a.race.stats.rounds));
+  const b = go({ rankOut: true }, 3); assert(b.fin.length === 1 && !b.p.alive && b.race.stats.elimCause === 'RANK'); const c = go({ rankElim: false }, 3, 150); assert(c.p.alive && c.p.dur === 3 && c.fin.length >= 1);
+});
+
+test('점프 추진: 화산 · 저중력에서 직접 점프하면 공중에서도 빨라진다 · 저절로 뜬 비행과 다른 바이옴은 그대로', () => {
+  const fly = (b, over, manual) => { const { race, p } = solo(b, Object.assign({ coins: false }, over)); race.gen.ensure(60000); const u = b === 'SPACE' && race.world.zones[0].subs.find(q => q.kind === 'LOW'); put(p, u ? u.x1 + 2500 : 9000, race, 1800); p.y -= 400; p.grounded = false; p.airTime = 0.1; p.manualAir = manual; p.vy = -300; const v = p.vx; for (let i = 0; i < 20; i++) race.update(DT); assert(!p.grounded); return p.vx - v; };
+  for (const [b, k] of [['VOLCANO', 'volAir'], ['SPACE', 'spaceAir']]) { const on = fly(b, {}, true), off = fly(b, { [k]: 0 }, true), nat = fly(b, {}, false); assert(on > 0 && on > off + 150, b + on + '/' + off); assert(Math.abs(nat - off) < 1, b + nat); }
+  assert(fly('ORIGINAL', {}, true) < 0);
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

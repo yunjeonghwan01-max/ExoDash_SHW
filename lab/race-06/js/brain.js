@@ -33,10 +33,10 @@ class Memory {
 // 점프했을 때와 그냥 달렸을 때를 미리 계산해 비교한다 (사람이 지형을 보고 '여기서 뛰면 이득'이라 느끼는 것)
 function simJump(r, T, charge) {
   let x = r.x + r.nx * 3, y = r.y + r.ny * 3, vx = r.vx + r.nx * CFG.jumpPower, vy = r.vy + r.ny * CFG.jumpPower, top = y;
-  const h = 1 / 60, g0 = G * (charge ? 1.3 : 1);
+  const h = 1 / 60, g0 = G * (charge ? 1.3 : 1), push = CFG.thrust * r.thrustMul * r.coinMul * r.env.air;
   for (let t = h; t < 2.6; t += h) {
     const k = Math.hypot(vx, vy) * DRAG * 0.45 * r.env.ad, g = T.env ? g0 * T.env.g(x) : g0;
-    vx -= vx * k * h; vy += (g - vy * k) * h; x += vx * h; y += vy * h;
+    vx += (push - vx * k) * h; vy += (g - vy * k) * h; x += vx * h; y += vy * h;
     if (y < top) top = y;
     if (y + R * 0.95 >= T.heightAt(x)) {
       const s = T.slopeAt(x), L = Math.hypot(1, s), vt = (vx + vy * s) / L, vn = (vy - vx * s) / L;

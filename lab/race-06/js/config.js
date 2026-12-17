@@ -8,8 +8,9 @@ const CFG_SCHEMA = [
   // ---------------- RACE ----------------
   { tab: 'RACE', key: 'racers', type: 'range', min: 2, max: 16, step: 1, def: 8, apply: 'restart', label: '참가자 수', desc: '플레이어 포함 총 인원. 라운드마다 이 숫자까지 새 경쟁자가 보충된다.' },
   { tab: 'RACE', key: 'roundLen', type: 'range', min: 600, max: 5000, step: 50, def: 1900, unit: 'm', apply: 'next', label: '라운드 길이', desc: '결승선 사이 거리. 아직 만들어지지 않은 결승선부터 적용 (약 300m 앞까지는 이미 생성됨).' },
-  { tab: 'RACE', key: 'surviveRank', type: 'range', min: 1, max: 15, step: 1, def: 5, apply: 'live', label: '생존 가능 순위', desc: '결승선을 이 순위 안에 통과하면 다음 라운드. 이 인원이 통과하는 순간 나머지는 탈락.' },
-  { tab: 'RACE', key: 'rankElim', adv: true, type: 'bool', def: true, apply: 'live', label: '순위 탈락 (플레이어)', desc: 'OFF: 플레이어는 결승선 순위로 탈락하지 않는다. AI 탈락·보충은 그대로.' },
+  { tab: 'RACE', key: 'surviveRank', type: 'range', min: 1, max: 15, step: 1, def: 5, apply: 'live', label: '생존 가능 순위', desc: '결승선을 이 순위 안에 통과하면 안전. 이 인원이 통과하는 순간 나머지는 순위 밖 (나는 하트 −1, AI는 새 경쟁자로 교체).' },
+  { tab: 'RACE', key: 'rankOut', type: 'bool', def: false, apply: 'live', label: '순위 밖이면 즉시 탈락', desc: 'OFF(기본): 순위 밖으로 들어오면 하트 1개를 잃고 계속 달린다. 마지막 하트였다면 탈락. ON: 예전 규칙.' },
+  { tab: 'RACE', key: 'rankElim', adv: true, type: 'bool', def: true, apply: 'live', label: '순위 벌칙 (플레이어)', desc: 'OFF: 플레이어는 결승선 순위로 하트를 잃거나 탈락하지 않는다. AI 탈락·보충은 그대로.' },
   { tab: 'RACE', key: 'endless', adv: true, type: 'bool', def: false, apply: 'live', label: '무한 생존 테스트', desc: '플레이어는 순위·CRASH 어떤 이유로도 탈락하지 않는다 (내구도 1에서 멈춤). 장시간 관찰용.' },
 
   // ---------------- ITEM ---------------- item: 패널에서 아이템별로 묶는 표시 / ai: 'AI 아이템' 묶음 (아이템 프리셋이 바꾸는 값)
@@ -61,9 +62,11 @@ const CFG_SCHEMA = [
   { tab: 'BIOME', bio: 'CITY', key: 'cityBrake', type: 'range', min: 0, max: 0.6, step: 0.02, def: 0.22, apply: 'live', label: '감속 강도', desc: '감속 발판 한 번에 잃는 속도 비율 (0.3초에 걸쳐).' },
   { tab: 'BIOME', bio: 'SPACE', key: 'gimSpace', type: 'bool', def: true, apply: 'live', label: '중력 조작', desc: 'OFF면 지형은 그대로, 중력은 보통.' },
   { tab: 'BIOME', bio: 'SPACE', key: 'spaceLow', type: 'range', min: 0.2, max: 1, step: 0.05, def: 0.45, unit: '×', apply: 'live', label: '저중력', desc: '낮을수록 높고 길게 난다.' },
+  { tab: 'BIOME', bio: 'SPACE', key: 'spaceAir', type: 'range', min: 0, max: 2, step: 0.1, def: 0.6, unit: '×', apply: 'live', label: '저중력 점프 추진', desc: '저중력에서 직접 점프하면 공중에서도 계속 가속한다 (지상 가속력의 배수). 0 = 예전처럼 공중에서는 가속 없음.' },
   { tab: 'BIOME', bio: 'SPACE', key: 'spaceHigh', type: 'range', min: 1, max: 4, step: 0.1, def: 2.1, unit: '×', apply: 'live', label: '고중력', desc: '높을수록 점프가 낮고 짧다 (회피가 어려워진다).' },
   { tab: 'BIOME', bio: 'SPACE', key: 'spaceStick', type: 'bool', def: true, apply: 'live', label: '고중력 지면 밀착', desc: '볼록한 지형에서도 뜨지 않고 따라 달린다. 점프하면 떨어진다.' },
   { tab: 'BIOME', bio: 'VOLCANO', key: 'gimVolcano', type: 'bool', def: true, apply: 'live', label: '분화구', desc: 'OFF면 분화구 위에서 점프해도 보통 점프.' },
+  { tab: 'BIOME', bio: 'VOLCANO', key: 'volAir', type: 'range', min: 0, max: 2, step: 0.1, def: 0.5, unit: '×', apply: 'live', label: '화산 점프 추진', desc: '화산의 열기를 타고, 직접 점프하면 공중에서도 계속 가속한다 (지상 가속력의 배수). 0 = 예전 그대로.' },
   { tab: 'BIOME', bio: 'VOLCANO', key: 'volPow', type: 'range', min: 1000, max: 3000, step: 50, def: 1900, unit: 'px/s', apply: 'live', label: '슈퍼점프 높이', desc: '붉은 분화구에서 뛰었을 때 위로 솟는 속도 (보통 점프 950).' },
   { tab: 'BIOME', bio: 'VOLCANO', key: 'volFwd', type: 'range', min: 0, max: 1500, step: 50, def: 450, unit: 'px/s', apply: 'live', label: '슈퍼점프 전방 가속', desc: '450 ≈ +54km/h.' },
   { tab: 'BIOME', bio: 'VOLCANO', key: 'volStun', type: 'range', min: 0, max: 1.5, step: 0.05, def: 0.35, unit: 's', apply: 'live', label: '검은 분화구 스턴', desc: '폭발로 튄 뒤 바닥에 닿고부터 가속하지 못하는 시간. 내구도는 깎이지 않는다.' },

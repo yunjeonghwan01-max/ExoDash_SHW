@@ -177,6 +177,9 @@ class Racer {
     Bus.emit('crater', this, c);
   }
 
+  // 직접 점프한 동안의 공중 추진 (저중력 · 화산)
+  airPush() { return this.manualAir && this.state === 'race' && !this.fx.stun ? CFG.thrust * this.thrustMul * this.itemThrust * this.coinMul * this.env.air : 0; }
+
   substep(h, holding, T) {
     const E = this.env;
     let g = G * (this.fx.stun ? Math.max(1, E.g) : E.g);   // 스턴 중에는 저중력이어도 보통 속도로 떨어진다
@@ -197,6 +200,7 @@ class Racer {
       ax -= this.nx * 600 * E.grip; ay -= this.ny * 600 * E.grip; // 접지력
       if (E.lift && this.vx * this.tx + this.vy * this.ty < E.lift) { ax += this.tx * 5200; ay += this.ty * 5200; } // SKY 상승: 누구나 끝까지 올라간다
     }
+    else ax += this.airPush();
     // 탈선 복귀: 정상 궤도로 돌아오며 속도 회복
     if (this.state === 'recover' && sp < this.preCrashV * CFG.recoverFrac) {
       const f = this.forwardDir(); ax += f.x * 3200; ay += f.y * 3200;
@@ -307,10 +311,10 @@ class Racer {
   // 지금 놓으면 언제 어디에 착지하나 (gMul: 누르고 있으면 1.3배 중력)
   predictLanding(T, gMul = 1) {
     let x = this.x, y = this.y, vx = this.vx, vy = this.vy;
-    const g0 = G * gMul, h = 1 / 60, kd = DRAG * this.dragMul * 0.45 * this.env.ad;
+    const g0 = G * gMul, h = 1 / 60, kd = DRAG * this.dragMul * 0.45 * this.env.ad, push = this.airPush();
     for (let t = 0; t < 4; t += h) {
       const sp = Math.hypot(vx, vy), g = T.env ? g0 * T.env.g(x) : g0;
-      vx -= vx * sp * kd * h;
+      vx += (push - vx * sp * kd) * h;
       vy += (g - vy * sp * kd) * h;
       x += vx * h; y += vy * h;
       if (y + R * 0.95 >= T.heightAt(x)) return { t, x, y };

@@ -279,7 +279,7 @@ const Panel = (() => {
     if (s.rounds.length) {
       body.appendChild(section('라운드별 결승 순위'));
       const d = document.createElement('div'); d.className = 'lp-note';
-      d.innerHTML = s.rounds.map(x => `R${x.round}: <b>${x.pos}/${x.of}</b> ${x.qualified ? '✔' : x.exempt ? '(면제)' : '✕'} @${x.timeSec}s`).join(' · ');
+      d.innerHTML = s.rounds.map(x => `R${x.round}: <b>${x.pos}/${x.of}</b> ${x.qualified ? '✔' : x.exempt ? '(순위 밖)' : '✕'} @${x.timeSec}s`).join(' · ');
       body.appendChild(d);
     }
     const g = document.createElement('div'); g.className = 'lp-btns';
