@@ -72,6 +72,8 @@ function updateJellies(race, dt) {
     const charge = (!r.grounded && r.airHeld && r.holding) ? clamp(r.charge / 1.1, 0, 1) : 0;
     r.jelly.update(dt, va, Math.min(0.3, sp / 8500), r.grounded && r.holding ? 1 : 0, r.nx, r.ny, charge);
     if (sp > 1500) r.jelly.poke((sp - 1500) / 3000 * 0.8);
+    // 점프 추진 (화산 · 저중력)
+    if (!r.grounded && Math.random() < 0.7 && r.airPush() > 0) spawnP({ x: r.x - R * 0.8, y: r.y + rand(-10, 14), vx: r.vx * 0.55 - rand(150, 500), vy: r.vy * 0.5 + rand(-70, 70), life: rand(0.25, 0.5), size: rand(4, r.isPlayer ? 9 : 6), col: r.env.g < 1 ? (Math.random() < 0.5 ? '#7ff0ff' : '#c9a8ff') : (Math.random() < 0.5 ? '#ff7a2b' : '#ffd84a'), type: 'spark' });
     // 바닥 불꽃
     if (r.grounded && sp > 1200 && r.state === 'race' && Math.random() < (sp - 1200) / 1400 * (r.isPlayer ? 1 : 0.4)) {
       const cx = r.x - r.nx * R, cy = r.y - r.ny * R;
@@ -121,7 +123,7 @@ function drawCallouts() {
 }
 
 // ---------------- 이벤트 → 연출 ----------------
-Bus.on('go', () => { banner('GO!!', 'TOP ' + CFG.surviveRank + ' SURVIVE', '#3dff7a', 1.1); sfx('count', 0); FX.zoomKick = -0.06; });
+Bus.on('go', () => { banner('GO!!', 'TOP ' + CFG.surviveRank + ' 안으로 들어가라!', '#3dff7a', 1.1); sfx('count', 0); FX.zoomKick = -0.06; });
 Bus.on('jump', r => {
   const v = r.isPlayer ? 1 : vol(r.x, r.y) * 0.35;
   if (v <= 0) return;
@@ -268,7 +270,7 @@ Bus.on('finish', (r, pos, q) => {
   if (q) { const v = vol(r.x, r.y); if (v > 0) { callout(r.x, r.y - R * 3.2, ordinal(pos).toUpperCase(), hsl(r.hue, 80), 26, 1); burst(r.x, r.y, 14, { min: 200, max: 800, cols: [hsl(r.hue, 70), '#fff'], type: 'star', size: 8, life: 0.7, vx: r.vx * 0.5 }); sfx('finishOther', v); } }
   else tick(r.name + ' OUT · ' + ordinal(pos), '#ff8aa0');
 });
-Bus.on('roundEnd', (f, result) => { FX.roundCard = { t: 0, idx: f.idx, result }; });
+Bus.on('roundEnd', (f, result) => { const me = result.find(x => x.isPlayer); FX.roundCard = { t: me && me.exempt && FX.banners.length ? -2.2 : 0, idx: f.idx, result }; });
 Bus.on('spawn', r => {
   tick(r.back ? r.name + ' 복귀!' : 'NEW · ' + r.name, hsl(r.hue, 75));
   const v = vol(r.x, r.y);

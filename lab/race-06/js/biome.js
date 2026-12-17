@@ -28,8 +28,8 @@ class BiomePlan {
 }
 
 // ---------- 위치별 물리 ----------
-// g 중력 · th 추력 · dr 지상 저항 · ad 공중 저항 · roll 구름 마찰 · grip 접지 · stick 지면 밀착(0~1) · lift 자동 상승 목표 속도
-const ENV0 = Object.freeze({ g: 1, th: 1, dr: 1, ad: 1, roll: 1, grip: 1, stick: 0, lift: 0 });
+// air 직접 점프했을 때의 공중 추진 (지상 추력의 배수) · g 중력 · th 추력 · dr 지상 저항 · ad 공중 저항 · roll 구름 마찰 · grip 접지 · stick 지면 밀착(0~1) · lift 자동 상승 목표 속도
+const ENV0 = Object.freeze({ g: 1, th: 1, dr: 1, ad: 1, roll: 1, grip: 1, stick: 0, lift: 0, air: 0 });
 class BiomeEnv {
   constructor(world) { this.w = world; }
   zoneAt(x) { const L = this.w.zones; let i = L.length - 1; while (i > 0 && L[i].x0 > x) i--; return L[i]; }
@@ -38,12 +38,12 @@ class BiomeEnv {
     let ice = z.biome === 'ICE' ? k : 0; if (z.prev === 'ICE') ice += 1 - k;
     if (!CFG.gimIce) ice = 0;
     o.th = lerp(1, CFG.iceThrust, ice); o.dr = lerp(1, CFG.iceDrag, ice); o.ad = lerp(1, CFG.iceAir, ice); o.roll = lerp(1, CFG.iceRoll, ice); o.grip = lerp(1, CFG.iceGrip, ice);
-    o.g = 1; o.stick = 0; o.lift = 0;
+    o.g = 1; o.stick = 0; o.lift = 0; o.air = z.biome === 'VOLCANO' && CFG.gimVolcano ? k * CFG.volAir : 0;
     for (const s of z.subs) {
       if (x < s.x1 || x > s.x2) continue;
       if (s.kind === 'LIFT') { if (CFG.gimSky) { o.stick = 1; o.lift = CFG.skyLift; } continue; }
       if (!CFG.gimSpace) continue;
-      const w = BiomeEnv.weight(s, x); o.g = lerp(1, s.kind === 'LOW' ? CFG.spaceLow : CFG.spaceHigh, w);
+      const w = BiomeEnv.weight(s, x); o.g = lerp(1, s.kind === 'LOW' ? CFG.spaceLow : CFG.spaceHigh, w); if (s.kind === 'LOW') o.air = w * CFG.spaceAir;
       if (s.kind === 'HIGH' && w > 0.4 && CFG.spaceStick) o.stick = 1;
     }
     return o;

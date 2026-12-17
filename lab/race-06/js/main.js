@@ -43,7 +43,7 @@
       seed: r ? r.seed : CFG.seed, preset: r ? r.presetName : CFG.preset, labPreset: Config.presetName(), itemPreset: Config.itemPresetName(),
       settings: Object.assign({}, CFG),
       summary: r ? r.stats.summary(r) : null,
-      roundsResult: r ? r.world.finishes.filter(f => f.result).map(f => ({ round: f.idx + 1, result: f.result.map(x => `${x.pos}.${x.name}${x.q ? '' : x.exempt ? '(면제)' : '(탈락)'}`) })) : [],
+      roundsResult: r ? r.world.finishes.filter(f => f.result).map(f => ({ round: f.idx + 1, result: f.result.map(x => `${x.pos}.${x.name}${x.q ? '' : x.exempt ? '(순위 밖)' : '(탈락)'}`) })) : [],
     };
   };
   LAB.textSummary = rec => {
