@@ -5,6 +5,7 @@
 const START_GHOST = 2.6;   // 출발 직후 접촉 보호 (모두 겹쳐서 출발하므로)
 const SPAWN_GHOST = 2.2;   // 보충 진입 보호
 const CONTACT_EXIT = 14;   // 접촉이 끝났다고 보는 여유 거리(px) — 같은 접촉에서 중복 판정 방지
+const NEAR_MISS = 2 * R + 70; // 이 거리 안에서 닿지 않고 앞뒤가 바뀌면 '근접 통과'
 const RUBBER_DEAD = 20 * PX_PER_M; // 플레이어 ±20m 안에서는 보정 없음
 
 class Race {
@@ -93,10 +94,12 @@ class Race {
     if (this.phase === 'over') this.overT += dt;
     this.roles.update(this);
     this.applyRubber();
+    this.applySlip(dt);
     for (const r of this.racers) if (r.brain && r.alive) r.brain.think(r, this, dt);
     for (const r of this.racers) r.step(dt, this.world);
-    this.checkFinishes();
+    // 접촉(몸싸움이 위치를 밀 수 있으므로) → 결승선 순서. 결승선 판정은 프레임 시작 x0 기준이라 밀린 거리도 포함된다.
     this.collide();
+    this.checkFinishes();
     this.rankAll();
     this.stats.sample(this, dt);
     // 지형 생성 · 정리
@@ -117,6 +120,25 @@ class Race {
         if (gap < 0) { t = 1 + 0.18 * f; d = 1 - 0.10 * f; } else { t = 1 - 0.12 * f; d = 1 + 0.08 * f; m = 0.5 * f; }
       }
       r.thrustMul = t * (r.brain && r.brain.mods ? r.brain.mods.thrust : 1); r.dragMul = d; r.rubberMistake = m;
+    }
+  }
+
+  // 슬립스트림: 바로 앞 경쟁자 뒤(같은 높이대)에 붙어 있으면 공기저항 감소 — 가까울수록 강함
+  applySlip(dt) {
+    const on = CFG.slip && CFG.slipStr > 0, L = CFG.slipDist * PX_PER_M;
+    for (const r of this.racers) {
+      let s = 0;
+      if (on && r.alive && r.state === 'race') {
+        for (const o of this.racers) {
+          if (o === r || !o.alive || o.state === 'out') continue;
+          const gap = o.x - r.x;
+          if (gap <= R || gap > L || Math.abs(o.y - r.y) > 110) continue;
+          const k = 1 - Math.max(0, gap - 2 * R) / (L - 2 * R);
+          if (k > s) s = k;
+        }
+      }
+      r.slip = s;
+      if (s > 0.15) r.slipT += dt;
     }
   }
 
@@ -228,8 +250,58 @@ class Race {
         const touching = dmin2 < D2;
         if (touching) {
           if (!this.contacts.has(key)) { this.contacts.set(key, this.time); this.onContact(a, b, t); }
-        } else if (dx1 * dx1 + dy1 * dy1 > (D + CONTACT_EXIT) * (D + CONTACT_EXIT)) this.contacts.delete(key);
+        } else {
+          if (dx1 * dx1 + dy1 * dy1 > (D + CONTACT_EXIT) * (D + CONTACT_EXIT)) this.contacts.delete(key);
+          // 근접 통과: 이번 프레임에 앞뒤가 바뀌었는데 닿지는 않았다 (아슬아슬한 추월 · 점프로 넘기)
+          if (dx0 * dx1 < 0 && dmin2 < NEAR_MISS * NEAR_MISS && (a.isPlayer || b.isPlayer) && !this.contacts.has(key)) {
+            const passer = dx1 > 0 ? a : b, passed = passer === a ? b : a;
+            Bus.emit('nearMiss', passer, passed, Math.sqrt(dmin2) - D, Math.abs(passer.vx - passed.vx) * KMH);
+          }
+        }
+        if (CFG.body && dx1 * dx1 + dy1 * dy1 < D2) this.bodyContact(a, b);
       }
+    }
+  }
+
+  // 몸싸움: CRASH가 아닌 접촉에서 겹친 두 구체를 떼어 놓고 접근 속도를 나눠 가진다.
+  //  - 뒤에서 들이받은 쪽은 위로 튀어 '타고 넘는다' (속도 차이가 클수록 높이)
+  //  - 진행 속도는 bodyKeep 아래로 떨어지지 않는다 (속도감 보존), 앞차는 뒤차의 원래 속도를 넘지 않는다
+  //  - 출발/보충 보호 중, 탈선 중, 이미 탈락한 개체는 제외. AI끼리는 aiVsAi 설정을 따른다.
+  bodyContact(a, b) {
+    if (a.state !== 'race' || b.state !== 'race' || a.ghostT > 0 || b.ghostT > 0) return;
+    if (!a.isPlayer && !b.isPlayer && !CFG.aiVsAi) return;
+    const rear = a.x <= b.x ? a : b, front = rear === a ? b : a;
+    let nx = front.x - rear.x, ny = front.y - rear.y, d = Math.hypot(nx, ny);
+    const D = 2 * R;
+    if (d >= D) return;
+    if (d < 1e-3) { nx = 1; ny = 0; d = 1e-3; } else { nx /= d; ny /= d; }
+    // 1) 위치 분리 (반씩)
+    const sep = (D - d) * 0.5 + 0.05;
+    rear.x -= nx * sep; rear.y -= ny * sep; front.x += nx * sep; front.y += ny * sep;
+    // 2) 접근 중일 때만 속도 교환
+    const rvn = (rear.vx - front.vx) * nx + (rear.vy - front.vy) * ny;
+    if (rvn <= 0) return;
+    const rvx0 = rear.vx, fvx0 = front.vx;
+    const J = rvn * 0.5 * 1.3 * CFG.bodyPush;  // 반발계수 0.3
+    rear.vx -= nx * J; rear.vy -= ny * J; front.vx += nx * J; front.vy += ny * J;
+    // 3) 타고 넘기: 옆(앞뒤) 접촉이면 뒤차를 위로 띄운다. 위아래로 겹친 접촉(밟기)은 반발만.
+    let pop = 0;
+    if (Math.abs(ny) < 0.6 && CFG.bodyLift > 0) {
+      pop = Math.min(760, CFG.bodyLift * (250 + 0.8 * rvn));
+      rear.vy = Math.min(rear.vy, 0) - pop;
+      if (pop > 140) { rear.grounded = false; rear.noSnapT = Math.max(rear.noSnapT, 0.18); rear.airTime = Math.max(rear.airTime, 0.01); }
+    }
+    // 4) 속도감 보존
+    if (rvx0 > 0 && rear.vx < rvx0 * CFG.bodyKeep) rear.vx = rvx0 * CFG.bodyKeep;
+    if (front.vx > Math.max(fvx0, rvx0)) front.vx = Math.max(fvx0, rvx0);
+    if (fvx0 > 0 && front.vx < fvx0 * CFG.bodyKeep) front.vx = fvx0 * CFG.bodyKeep;
+    // 5) 기록 · 연출 (같은 쌍에서 프레임마다 쏟아지지 않게 0.12초 간격, 강한 접촉은 즉시)
+    const kmh = rvn * KMH, now = this.time;
+    const pl = rear.isPlayer || front.isPlayer;
+    if (rvn > 400 || now - Math.max(rear.bumpT, front.bumpT) > 0.12) {
+      rear.bumpT = front.bumpT = now;
+      this.stats.bump(pl, kmh, pop);
+      Bus.emit('bump', rear, front, kmh, pop, (rear.x + front.x) / 2, (rear.y + front.y) / 2, nx, ny);
     }
   }
   onContact(a, b, t) {
@@ -267,5 +339,6 @@ class Race {
 // 통계 훅은 한 번만 등록하고 현재 레이스로 보낸다 (재시작해도 핸들러가 쌓이지 않음)
 Race.current = null;
 Bus.on('land', (r, q) => { if (Race.current) Race.current.stats.landing(r, q); });
+Bus.on('nearMiss', () => { if (Race.current) Race.current.stats.body.nearMiss++; });
 Bus.on('jump', r => { const R0 = Race.current; if (R0) { if (r.isPlayer) R0.stats.jumps++; else R0.stats.aiJumps++; } });
 LAB.Race = Race;

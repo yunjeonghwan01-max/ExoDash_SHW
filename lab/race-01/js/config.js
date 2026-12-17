@@ -46,6 +46,18 @@ const CFG_SCHEMA = [
   { tab: 'CRASH', key: 'aiVsAi', type: 'bool', def: true, apply: 'live', label: 'AI끼리 충돌', desc: 'OFF: AI와 AI 사이에는 CRASH·접촉이 없다 (플레이어와만).' },
   { tab: 'CRASH', key: 'crashFx', type: 'bool', def: true, apply: 'live', label: 'CRASH 연출', desc: '히트스톱 · 화면 흔들림 · 파편 · 충격파. OFF면 최소 표시만.' },
 
+  // ---------------- BODY (몸싸움 · 접촉 현장감) ----------------
+  { tab: 'BODY', key: 'body', type: 'bool', def: true, apply: 'live', label: '몸싸움 충돌', desc: 'ON: CRASH 기준 미만의 접촉도 서로 밀치고 튕긴다 (통과하지 않음). 뒤에서 들이받으면 위로 타고 넘어가며 속도는 대부분 유지. OFF: 기존처럼 그냥 겹쳐 지나감.' },
+  { tab: 'BODY', key: 'bodyPush', type: 'range', min: 0, max: 1, step: 0.05, def: 0.5, unit: '', apply: 'live', label: '밀어내기 세기', desc: '접촉 순간 속도 차이를 얼마나 주고받는지. 높을수록 뒤차는 덜 빠르고 앞차는 밀려서 빨라진다.' },
+  { tab: 'BODY', key: 'bodyLift', type: 'range', min: 0, max: 1.5, step: 0.05, def: 1, unit: '', apply: 'live', label: '타고 넘기', desc: '뒤에서 들이받은 쪽이 위로 튀어 오르는 정도. 속도 차이가 클수록 높이 떠서 상대를 넘어간다.' },
+  { tab: 'BODY', key: 'bodyKeep', type: 'range', min: 0.6, max: 1, step: 0.01, def: 0.95, unit: '×', apply: 'live', label: '속도 유지율', desc: '한 번의 몸싸움으로 잃을 수 있는 진행 속도의 하한. 0.95 = 최대 5%만 감속 (속도감 보존).' },
+  { tab: 'BODY', key: 'bodyFx', type: 'bool', def: true, apply: 'live', label: '접촉 연출', desc: '젤리 눌림 · 불꽃 · 둔탁한 소리 · 약한 흔들림(히트스톱 없음). 화면 밖 접촉은 무시.' },
+  { tab: 'BODY', key: 'slip', type: 'bool', def: true, apply: 'live', label: '슬립스트림', desc: '바로 앞 경쟁자 뒤에 붙으면 공기저항이 줄어 따라붙기 쉬워진다 (모든 레이서 동일).' },
+  { tab: 'BODY', key: 'slipStr', type: 'range', min: 0, max: 0.6, step: 0.05, def: 0.25, unit: '', apply: 'live', label: '슬립스트림 세기', desc: '가장 가까이 붙었을 때 줄어드는 공기저항 비율.' },
+  { tab: 'BODY', key: 'slipDist', type: 'range', min: 4, max: 30, step: 1, def: 12, unit: 'm', apply: 'live', label: '슬립스트림 거리', desc: '이 거리 안에서 앞 경쟁자 뒤에 있으면 효과 (가까울수록 강함).' },
+  { tab: 'BODY', key: 'nearMiss', type: 'bool', def: true, apply: 'live', label: '근접 통과 연출', desc: '플레이어가 아슬아슬하게 추월하거나 추월당할 때 바람 소리 · CLOSE! 표시.' },
+  { tab: 'BODY', key: 'vibrate', type: 'bool', def: true, apply: 'live', label: '진동 (모바일)', desc: '플레이어가 부딪히거나 CRASH 할 때 짧게 진동. 지원하는 기기에서만 (iPhone 사파리는 미지원).' },
+
   // ---------------- TRACK ----------------
   { tab: 'TRACK', key: 'preset', type: 'select', options: ['MIXED', 'FLAT', 'HILLS', 'JUMP', 'CLASSIC'], def: 'MIXED', apply: 'restart', label: '지형 프리셋', desc: 'MIXED 전부 섞음 / FLAT 긴 평지·직선 / HILLS 언덕·경사 / JUMP 점프대·낙하 / CLASSIC 전시판 지형.' },
   { tab: 'TRACK', key: 'seedLock', type: 'bool', def: true, apply: 'restart', label: 'Seed 고정', desc: 'ON: 재시작해도 같은 지형 · 같은 AI 구성. OFF: 재시작마다 새 Seed.' },

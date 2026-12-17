@@ -59,6 +59,7 @@ class Racer {
     this.ghostT = o.ghostT || 0;            // 출발·진입 보호 (반투명, 접촉 무시)
     this.boostT = 0;                        // ⚡ 강화 상태 (PERFECT · BOOST 패드 직후)
     this.derailT = 0; this.recoverT = 0; this.preCrashV = 0;
+    this.slip = 0; this.slipT = 0; this.bumpT = -9; // 슬립스트림(0~1) · 마지막 몸싸움 시각
     this.thrustMul = 1; this.dragMul = 1;   // 경쟁 유지 보정 / 역할용
     this.nextFin = o.nextFin || 0;          // 다음에 통과해야 할 결승선 번호
     this.finishes = 0;                      // 통과한 결승선 수
@@ -167,7 +168,7 @@ class Racer {
     if (this.state === 'recover' && sp < this.preCrashV * CFG.recoverFrac) {
       const f = this.forwardDir(); ax += f.x * 3200; ay += f.y * 3200;
     }
-    const k = DRAG * this.dragMul * (this.grounded ? 1 : 0.45);
+    const k = DRAG * this.dragMul * (this.grounded ? 1 : 0.45) * (1 - this.slip * (CFG.slip ? CFG.slipStr : 0));
     ax -= this.vx * sp * k; ay -= this.vy * sp * k;
     this.vx += ax * h; this.vy += ay * h;
     const s2 = Math.hypot(this.vx, this.vy);

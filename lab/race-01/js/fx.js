@@ -41,6 +41,8 @@ function vol(x, y) {
   if (!p) return 0.5;
   return clamp(1 - Math.abs(x - p.x) / 2600, 0.15, 1);
 }
+// 모바일 진동 (지원 기기만, 설정 ON, 플레이 중)
+function buzz(ms) { if (CFG.vibrate && LAB.state === 'play' && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) { /* 무시 */ } }
 function sfx(name, ...a) { if (CFG.sound && LAB.state === 'play') Sfx[name](...a); }
 
 function updateFX(dt, rdt) {
@@ -171,8 +173,38 @@ Bus.on('touch', (fast, slow, dv) => {
   if (CFG.hudDetail) callout((fast.x + slow.x) / 2, Math.min(fast.y, slow.y) - R * 2.5, `SAFE Δ${Math.round(dv)}`, '#dfe8ff', 17, 0.7);
   sfx('touch');
 });
+// 몸싸움: 젤리 눌림 + 불꽃 + 둔탁한 소리. 히트스톱 없이 짧은 흔들림만 (속도감 유지)
+Bus.on('bump', (rear, front, kmh, pop, cx, cy, nx, ny) => {
+  const pl = rear.isPlayer || front.isPlayer;
+  const v = pl ? 1 : vol(cx, cy) * 0.5;
+  if (v <= 0) return;
+  const s = clamp(kmh / 90, 0.1, 1);
+  rear.jelly.impulse(nx, ny, 3 + 7 * s); front.jelly.impulse(nx, ny, 3 + 7 * s);
+  if (!CFG.bodyFx) return;
+  const ex = cx, ey = cy;
+  burst(ex, ey, Math.round((pl ? 6 : 3) + 12 * s), { angle: Math.atan2(-ny, -nx) - Math.PI / 2, spread: 2.6, min: 150, max: 450 + 700 * s, cols: ['#fff', '#ffe68a', hsl(rear.hue, 75), hsl(front.hue, 75)], type: 'spark', life: 0.35, vx: (rear.vx + front.vx) * 0.25 });
+  if (s > 0.35) wave(ex, ey, '#ffffff', 260 + 260 * s, pl ? 4 : 2);
+  sfx('bump', v, s);
+  if (pl) {
+    FX.shake += 2 + 6 * s;
+    buzz(Math.round(10 + 25 * s));
+    const me = rear.isPlayer ? rear : front;
+    if (pop > 380 && rear.isPlayer) callout(me.x, me.y - R * 2.6, 'OVER!', '#ffd84a', 20, 0.6);
+    else if (s > 0.45) callout(cx, cy - R * 2.4, 'BUMP!', '#ffffff', 18, 0.5);
+  }
+});
+// 근접 통과: 플레이어가 닿지 않고 아슬아슬하게 추월하거나 추월당함
+Bus.on('nearMiss', (passer, passed, gapPx, dvKmh) => {
+  if (!CFG.nearMiss) return;
+  const me = passer.isPlayer ? passer : passed, o = me === passer ? passed : passer;
+  sfx('whoosh', clamp(0.5 + dvKmh / 150, 0.5, 1));
+  burst(o.x, o.y, 6, { angle: Math.PI, spread: 0.25, min: 500, max: 1100, cols: ['#ffffff', hsl(o.hue, 80)], type: 'spark', life: 0.3, vx: me.vx * 0.6 });
+  if (gapPx < 40) callout(me.x, me.y - R * 2.6, passer.isPlayer ? 'CLOSE!' : 'WHOOSH', passer.isPlayer ? '#7ff0ff' : '#ff9aac', 18, 0.55);
+  FX.shake += 2;
+});
 Bus.on('crash', (w, l, dv, res, cx, cy) => {
   const pl = w.isPlayer || l.isPlayer;
+  if (pl) buzz(res === 'break' ? [40, 30, 80] : l.isPlayer ? 60 : 30);
   const v = pl ? 1 : vol(cx, cy);
   const big = res === 'break';
   if (pl) tick((w.isPlayer ? 'YOU' : w.name) + ' ⚡ ' + (l.isPlayer ? 'YOU' : l.name) + (big ? ' · BREAK' : ' · CRASH'), w.isPlayer ? '#ffd84a' : '#ff3b5c');

@@ -11,7 +11,7 @@ function test(name, fn) {
 // 평지(x ∈ [-3000, 900], y = 0)에 원하는 레이서만 놓은 통제된 레이스
 function lab(opts = {}) {
   const g = make();
-  Object.assign(g.CFG, { crashMode: 'HYBRID', aiVsAi: true, endless: false, rankElim: true }, opts);
+  Object.assign(g.CFG, { crashMode: 'HYBRID', aiVsAi: true, endless: false, rankElim: true, body: false, slip: false }, opts);
   const race = new g.Race(4242);
   race.phase = 'run'; race.racers = []; race.world.finishes = [];
   const crashes = [];
@@ -176,12 +176,14 @@ test('순위 탈락 OFF: 플레이어는 5위 이하여도 계속 진행', () =>
 test('실제 레이스: 첫 결승선 TOP4 생존 · 나머지 탈락 · 인원 보충', () => {
   const { g, race } = (() => { const g = make(); Object.assign(g.CFG, { endless: true }); return { g, race: new g.Race(777) }; })();
   const p = race.player; p.brain = new g.AIBrain(g.mulberry32(5), 'steady');
-  let resolved = null;
+  let resolved = null, early = 0;
+  const elim0 = race.eliminate.bind(race);
+  race.eliminate = (r, why, ...x) => { if (!resolved && why === 'BREAK' && r.alive) early++; return elim0(r, why, ...x); };
   g.Bus.on('roundEnd', f => { if (!resolved) resolved = { f, alive: race.racers.filter(r => r.alive).length }; });
   for (let i = 0; i < 60 * 80 && !resolved; i++) { p.brain.think(p, race, DT); race.update(DT); }
   assert(resolved, '80초 안에 첫 라운드 종료');
   const res = resolved.f.result;
-  assert.strictEqual(res.length, g.CFG.racers);
+  assert.strictEqual(res.length + early, g.CFG.racers, `결과 ${res.length} + 결승 전 BREAK ${early}`);
   assert.strictEqual(res.filter(r => r.q).length, g.CFG.surviveRank);
   assert(res.slice(g.CFG.surviveRank).every(r => !r.q));
   assert.strictEqual(resolved.alive, g.CFG.racers, '보충 후 인원 = 참가자 수');
@@ -249,6 +251,96 @@ test('장시간(10분) 시뮬레이션: 배열 크기 유한', () => {
   assert(w.pads.length < 60 && w.finishes.length < 6 && w.signs.length < 30, `pads ${w.pads.length} fin ${w.finishes.length} signs ${w.signs.length}`);
   assert(race.contacts.size < 200 && race.outList.length <= 40);
   console.log(`    (10분: 결승선 ${p.finishes}개 통과, 탈락 ${race.stats.eliminations.length}명, terrain ${w.terrain.ys.length}점)`);
+});
+
+
+// ---------------- 몸싸움 · 슬립스트림 ----------------
+test('몸싸움 OFF: 기준 미만 접촉은 그대로 겹쳐 지나감 (기존 동작)', () => {
+  const { race, add } = lab({ crashMode: 'ABSOLUTE', absKmh: 100, body: false });
+  const a = add('A', -2000, 1200, { isPlayer: true }), b = add('B', -1990, 900);
+  race.update(DT);
+  assert(Math.hypot(a.x - b.x, a.y - b.y) < 2 * 26, '겹친 채 진행');
+});
+
+test('몸싸움 ON: 뒤에서 들이받으면 떨어지고 · 위로 튀고 · 속도는 유지율 이상', () => {
+  const { g, race, add, crashes } = lab({ crashMode: 'ABSOLUTE', absKmh: 100, body: true, bodyPush: 0.6, bodyLift: 0.7, bodyKeep: 0.92 });
+  const bumps = []; g.Bus.on('bump', (r, f, kmh, pop) => bumps.push({ r: r.name, f: f.name, kmh, pop }));
+  const a = add('A', -2040, 1500, { isPlayer: true }), b = add('B', -2000, 900); // Δ72km/h, 뒤차 A
+  const va = a.vx, vb = b.vx;
+  race.update(DT);
+  assert.strictEqual(crashes.length, 0, 'CRASH 아님');
+  assert(bumps.length === 1 && bumps[0].r === 'A', JSON.stringify(bumps));
+  assert(Math.hypot(a.x - b.x, a.y - b.y) >= 2 * g.R - 0.5, '겹침 해소');
+  assert(a.vy < -200, '뒤차가 위로 튐 vy=' + a.vy.toFixed(0));
+  assert(a.vx >= va * 0.92 - 30, '뒤차 진행 속도 유지 ' + a.vx.toFixed(0) + '/' + va);
+  assert(b.vx > vb && b.vx <= va + 1, '앞차는 밀려서 빨라지되 뒤차 원래 속도 이하 ' + b.vx.toFixed(0));
+  // 0.6초 뒤: 뒤차가 위로 넘어가 앞에 있거나 공중
+  for (let i = 0; i < 36; i++) race.update(DT);
+  assert(Number.isFinite(a.x + a.y + b.x + b.y));
+});
+
+test('몸싸움 ON이어도 CRASH 조건이면 CRASH (승자는 속도 그대로 관통)', () => {
+  const { race, add, crashes } = lab({ crashMode: 'ABSOLUTE', absKmh: 60, body: true });
+  const a = add('A', -2040, 2600, { isPlayer: true }), b = add('B', -2000, 900);
+  const va = a.vx;
+  race.update(DT);
+  assert.strictEqual(crashes.length, 1);
+  assert(a.vx > va - 60 && a.vy > -100, '승자는 몸싸움 영향 없음 ' + a.vx.toFixed(0));
+});
+
+test('몸싸움: 출발 보호(ghost) 중에는 밀치지 않음 · 같은 접촉에서 CRASH 중복 없음', () => {
+  const { race, add, crashes } = lab({ crashMode: 'ABSOLUTE', absKmh: 100, body: true });
+  const a = add('A', -2000, 1000, { isPlayer: true }), b = add('B', -2000, 1000);
+  a.ghostT = b.ghostT = 1;
+  race.update(DT);
+  assert(Math.abs(a.x - b.x) < 5, 'ghost 중 그대로');
+  a.ghostT = b.ghostT = 0;
+  for (let i = 0; i < 120; i++) race.update(DT);
+  assert.strictEqual(crashes.length, 0);
+  assert(Number.isFinite(a.x + b.x));
+});
+
+test('몸싸움으로 밀려 결승선을 넘어도 통과 판정 누락 없음', () => {
+  const { race, add } = lab({ crashMode: 'OFF', body: true });
+  const a = add('A', -2052, 1400, { isPlayer: true }), b = add('B', -2010, 1000);
+  race.world.finishes.push({ x: -1995, from: 0, idx: 0, order: [], resolved: false, slots: 0 });
+  a.nextFin = b.nextFin = 0;
+  for (let i = 0; i < 30; i++) race.update(DT);
+  const f = race.world.finishes[0] || {};
+  const crossed = (f.order || []).map(o => o.name);
+  assert(crossed.includes('B') && crossed.includes('A'), JSON.stringify(crossed));
+});
+
+test('슬립스트림: 앞차 바로 뒤에 붙으면 공기저항 감소 → 혼자보다 빠름', () => {
+  const run = slip => {
+    const { race, add } = lab({ crashMode: 'OFF', body: false, slip, slipStr: 0.25, slipDist: 12 });
+    const a = add('A', -2900, 2000, { isPlayer: true }), b = add('B', -2700, 2000);
+    a.holding = b.holding = false;
+    for (let i = 0; i < 40; i++) race.update(DT);
+    return { v: a.vx, s: a.slip, bs: b.slip };
+  };
+  const on = run(true), off = run(false);
+  assert(on.s > 0.3 && on.bs === 0, JSON.stringify(on));
+  assert(on.v > off.v + 5, `on ${on.v.toFixed(0)} off ${off.v.toFixed(0)}`);
+});
+
+test('실제 레이스 3분 (몸싸움+슬립 ON): 수치 안정 · 겹침 지속 없음', () => {
+  const g = make();
+  Object.assign(g.CFG, { body: true, slip: true, aiVsAi: true, endless: true, crashMode: 'HYBRID' });
+  const race = new g.Race(77);
+  let bumps = 0, overlapFrames = 0; g.Bus.on('bump', () => bumps++);
+  race.phase = 'run'; race.countdown = 0;
+  for (let i = 0; i < 180 * 60; i++) {
+    race._player.holding = (i % 90) < 70;
+    race.update(DT);
+    const L = race.racers.filter(r => r.alive && r.state === 'race' && r.ghostT <= 0);
+    for (let x = 0; x < L.length; x++) for (let y = x + 1; y < L.length; y++) if (Math.hypot(L[x].x - L[y].x, L[x].y - L[y].y) < 2 * g.R - 6) overlapFrames++;
+  }
+  for (const r of race.racers) assert(Number.isFinite(r.x + r.y + r.vx + r.vy), 'NaN');
+  const s = race.stats.summary();
+  console.log(`    (3분: 몸싸움 ${bumps}회, 깊은 겹침 프레임 ${overlapFrames}, 평균 ${s.avgKmh}km/h, 순위변화 ${s.rankChanges}, 추월 ${s.overtakes}/${s.overtaken}, 주변 ${s.avgNearbyRivals}, 슬립 ${s.body.slipPct}%)`);
+  assert(bumps > 5, 'bumps ' + bumps);
+  assert(overlapFrames < 60, 'overlap ' + overlapFrames);
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

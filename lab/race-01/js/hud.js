@@ -198,7 +198,15 @@ function drawSpeed(race, fs, compact) {
     ctx.fillStyle = 'rgba(26,6,48,0.6)'; rrect(bx, jy, jw, jh, jh / 2); ctx.fill();
     ctx.fillStyle = ready ? '#3dff7a' : '#8a7aa8'; rrect(bx, jy, Math.max(jh, jw * k), jh, jh / 2); ctx.fill();
     ctx.font = `${jh * 0.72}px ${F_NUM}`; ctx.textAlign = 'center'; ctx.fillStyle = '#1a0630'; ctx.fillText('JUMP', bx + jw / 2, jy + jh * 0.78); ctx.textAlign = 'left';
-  } else if (!CFG.manualJump && p.alive) { ctx.font = `${fs * 0.32}px ${F_NUM}`; outlined('JUMP OFF', bx, hy + fs * 0.12, '#9a8ab8', 3); }
+    bx += jw + 8;
+  } else if (!CFG.manualJump && p.alive) { ctx.font = `${fs * 0.32}px ${F_NUM}`; outlined('JUMP OFF', bx, hy + fs * 0.12, '#9a8ab8', 3); bx += ctx.measureText('JUMP OFF').width + 10; }
+  // 슬립스트림 표시
+  if (CFG.slip && p.alive && p.slip > 0.15) {
+    ctx.font = `${fs * 0.36}px ${F_NUM}`;
+    ctx.globalAlpha = 0.55 + 0.45 * p.slip;
+    outlined('≋ SLIP ' + Math.round(p.slip * CFG.slipStr * 100) + '%', bx, hy + fs * 0.13, '#7ff0ff', 3);
+    ctx.globalAlpha = 1;
+  }
   // 상세: 앞뒤 경쟁자와 속도차
   if (CFG.hudDetail && p.alive) {
     let ahead = null, behind = null;
