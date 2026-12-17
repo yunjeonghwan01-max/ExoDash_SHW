@@ -1,0 +1,108 @@
+'use strict';
+// =====================================================================
+//  사운드: 전시판 Web Audio 합성음을 가져와 레이스용 소리(CRASH · 파쇄 · 결승선 · 점프)를 더했다.
+//  BGM 은 전시판 파일(../../assets/audio/bgm.mp3)을 그대로 쓴다. vol 인자로 거리 감쇠.
+// =====================================================================
+const Sfx = (() => {
+  let ctx = null, master = null, out = null, windG = null, windF = null, noiseBuf = null, bgmG = null, bgmEl = null;
+  let muted = false, bgmOn = false;
+  const VOL = 0.55, BGM_PLAY = 0.3, BGM_IDLE = 0.1;
+  const BGM_URL = '../../assets/audio/bgm.mp3?v=4';
+  const FILE = location.protocol === 'file:';
+
+  function init() {
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    master = ctx.createGain(); master.gain.value = muted ? 0 : VOL; master.connect(ctx.destination);
+    out = ctx.createDynamicsCompressor(); out.connect(master);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    windF = ctx.createBiquadFilter(); windF.type = 'bandpass'; windF.frequency.value = 300; windF.Q.value = 0.7;
+    windG = ctx.createGain(); windG.gain.value = 0;
+    src.connect(windF); windF.connect(windG); windG.connect(out); src.start();
+    bgmG = ctx.createGain(); bgmG.gain.value = bgmOn ? BGM_PLAY : BGM_IDLE; bgmG.connect(master);
+    if (FILE) { bgmEl = new Audio(BGM_URL); bgmEl.loop = true; bgmEl.volume = muted ? 0 : VOL * BGM_IDLE; bgmEl.play().catch(() => {}); }
+    else fetch(BGM_URL).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buf => {
+      const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(bgmG); s.start();
+    }).catch(() => {});
+  }
+  function tone(f, dur, type = 'sine', vol = 0.2, f2 = null, delay = 0) {
+    if (!ctx || vol < 0.003) return;
+    const t = ctx.currentTime + delay;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.05);
+  }
+  function noise(dur, vol = 0.3, freq = 1000, type = 'lowpass', freq2 = null, delay = 0) {
+    if (!ctx || vol < 0.003) return;
+    const t = ctx.currentTime + delay;
+    const s = ctx.createBufferSource(); s.buffer = noiseBuf;
+    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t);
+    if (freq2) f.frequency.exponentialRampToValueAtTime(freq2, t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+  }
+  return {
+    init,
+    get ready() { return !!ctx; },
+    setMuted(m) { muted = m; if (master) master.gain.value = m ? 0 : VOL; if (bgmEl) bgmEl.volume = m ? 0 : VOL * (bgmOn ? BGM_PLAY : BGM_IDLE); },
+    bgm(on) { bgmOn = on; if (bgmEl) bgmEl.volume = muted ? 0 : VOL * (on ? BGM_PLAY : BGM_IDLE); if (bgmG) bgmG.gain.setTargetAtTime(on ? BGM_PLAY : BGM_IDLE, ctx.currentTime, 0.3); },
+    wind(s) { if (!ctx) return; const t = ctx.currentTime; windF.frequency.setTargetAtTime(220 + s * 2400, t, 0.08); windG.gain.setTargetAtTime(Math.min(0.3, s * s * 0.24), t, 0.08); },
+    silenceWind() { if (ctx) windG.gain.setTargetAtTime(0, ctx.currentTime, 0.1); },
+    perfect(streak, v = 1) {
+      const base = 523 * Math.pow(2, Math.min(streak, 9) / 12);
+      [0, 4, 7, 12, 16].forEach((s, i) => tone(base * Math.pow(2, s / 12), 0.3, 'triangle', 0.13 * v, null, i * 0.045));
+      noise(0.45, 0.22 * v, 2500, 'highpass'); tone(70, 0.3, 'sine', 0.35 * v, 40);
+    },
+    great(v = 1) { [0, 7].forEach((s, i) => tone(660 * Math.pow(2, s / 12), 0.18, 'triangle', 0.1 * v, null, i * 0.05)); },
+    land(a, v = 1) { noise(0.14, Math.min(0.35, a) * v, 280); tone(95, 0.16, 'sine', Math.min(0.3, a) * v, 45); },
+    wobble(v = 1) { tone(180, 0.25, 'square', 0.08 * v, 90); noise(0.25, 0.2 * v, 400, 'lowpass', 120); },
+    jump(v = 1) { tone(260, 0.16, 'square', 0.07 * v, 620); noise(0.1, 0.12 * v, 1800, 'highpass'); },
+    pad(type, v = 1) {
+      if (type === 'jump') tone(200, 0.35, 'square', 0.1 * v, 1200);
+      else { noise(0.4, 0.3 * v, 500, 'bandpass', 4000); tone(300, 0.3, 'sawtooth', 0.08 * v, 1200); }
+    },
+    // CRASH: 묵직한 충돌 + 유리 파쇄
+    crash(v = 1) {
+      tone(50, 0.5, 'sine', 0.55 * v, 26); noise(0.45, 0.6 * v, 3000, 'lowpass', 90);
+      tone(160, 0.3, 'sawtooth', 0.18 * v, 40); tone(1700, 0.09, 'square', 0.06 * v, 500);
+      noise(0.35, 0.25 * v, 7000, 'highpass', 2500, 0.03);
+      [0, 5, 10].forEach((s, i) => tone(2093 * Math.pow(2, s / 12), 0.08, 'triangle', 0.05 * v, null, 0.04 + i * 0.025));
+    },
+    // 내가 이겼을 때 덧붙는 관통음
+    pierce(v = 1) { noise(0.5, 0.35 * v, 400, 'bandpass', 6000); tone(220, 0.4, 'sawtooth', 0.08 * v, 1600); },
+    // 내가 맞았을 때 덧붙는 금 가는 소리
+    hurt(v = 1) { tone(420, 0.5, 'sawtooth', 0.1 * v, 90); noise(0.25, 0.25 * v, 6000, 'highpass', 1200, 0.05); },
+    // BREAK: 완전 파괴
+    shatter(v = 1) {
+      noise(1.1, 0.6 * v, 4000, 'lowpass', 60); tone(45, 1.0, 'sine', 0.5 * v, 22);
+      for (let i = 0; i < 7; i++) tone(1500 + Math.random() * 2500, 0.12, 'triangle', 0.05 * v, 600, 0.02 + i * 0.04);
+      noise(0.6, 0.3 * v, 8000, 'highpass', 3000, 0.08);
+    },
+    touch(v = 1) { tone(900, 0.05, 'triangle', 0.04 * v, 700); },
+    qualify(pos) {
+      tone(60, 0.6, 'sine', 0.4, 32); noise(0.6, 0.25, 8000, 'highpass', 1500);
+      const b = pos === 1 ? 659 : 523;
+      [0, 4, 7, 12, 16, 19].forEach((s, i) => tone(b * Math.pow(2, s / 12), 0.25, 'square', 0.06, null, i * 0.05));
+    },
+    finishOther(v = 1) { tone(1318, 0.08, 'square', 0.04 * v); },
+    eliminated() {
+      [0, -3, -7, -12].forEach((s, i) => tone(392 * Math.pow(2, s / 12), 0.26, 'sawtooth', 0.09, null, i * 0.13));
+      noise(0.6, 0.25, 600, 'lowpass', 80, 0.35);
+    },
+    count(n) { if (n > 0) { tone(880, 0.12, 'square', 0.08); tone(70, 0.15, 'sine', 0.3, 45); } else { [0, 7, 12].forEach((s, i) => tone(880 * Math.pow(2, s / 12), 0.3, 'square', 0.08, null, i * 0.03)); tone(55, 0.6, 'sine', 0.45, 30); noise(0.5, 0.3, 300, 'lowpass', 3000); } },
+    threat() { tone(1320, 0.06, 'square', 0.035); tone(990, 0.06, 'square', 0.03, null, 0.07); },
+    spawn(v = 1) { tone(300, 0.3, 'sine', 0.08 * v, 900); noise(0.3, 0.12 * v, 2000, 'bandpass', 6000); },
+    ui() { tone(700, 0.06, 'square', 0.05); tone(1050, 0.08, 'square', 0.04, null, 0.04); },
+  };
+})();
+LAB.Sfx = Sfx;

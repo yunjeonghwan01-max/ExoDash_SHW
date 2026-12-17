@@ -1,0 +1,271 @@
+'use strict';
+// =====================================================================
+//  Race: 무한 레이스 진행 — 결승선 · 순위 · 탈락 · 보충 · CRASH · 경쟁 유지 보정
+// =====================================================================
+const START_GHOST = 2.6;   // 출발 직후 접촉 보호 (모두 겹쳐서 출발하므로)
+const SPAWN_GHOST = 2.2;   // 보충 진입 보호
+const CONTACT_EXIT = 14;   // 접촉이 끝났다고 보는 여유 거리(px) — 같은 접촉에서 중복 판정 방지
+const RUBBER_DEAD = 20 * PX_PER_M; // 플레이어 ±20m 안에서는 보정 없음
+
+class Race {
+  constructor(seed) {
+    this.seed = seed;
+    this.rngTrack = mulberry32(seed);
+    this.rngAI = mulberry32((seed * 2654435761) ^ 0x5bd1e995);
+    this.world = { terrain: new Terrain(), pads: [], signs: [], finishes: [] };
+    this.gen = new TrackGen(this.world, this.rngTrack, CFG.preset);
+    this.gen.start();
+    this.gen.ensure(START_X + 12000);
+    this.racers = []; this.outList = [];
+    this.contacts = new Map();
+    this.time = 0; this.phase = 'countdown'; this.countdown = 3.2;
+    this.curFin = 0;              // 아직 정리되지 않은 가장 앞 결승선 = 현재 라운드
+    this.stats = new Stats();
+    this.roles = new RoleSystem();
+    this.nameIdx = 0; this.hueIdx = 0; this.personaIdx = 0;
+    this.usedNames = new Set();
+    this.overT = 0;
+    Race.current = this;
+    this.spawnInitial();
+  }
+  get player() { return this._player; }
+
+  newAI(x, vx, ghostT, nextFin) {
+    const rng = this.rngAI;
+    let name = AI_NAMES[this.nameIdx++ % AI_NAMES.length];
+    if (this.usedNames.has(name)) name += '·' + (Math.floor(this.nameIdx / AI_NAMES.length) + 1);
+    this.usedNames.add(name);
+    const persona = PERSONA_BAG[(this.personaIdx++ + (this.seed % PERSONA_BAG.length)) % PERSONA_BAG.length];
+    const hue = AI_HUES[this.hueIdx++ % AI_HUES.length];
+    const T = this.world.terrain;
+    const r = new Racer({ name, hue, x, y: T.heightAt(x) - R, vx, maxDur: CFG.maxDur, ghostT, nextFin, brain: new AIBrain(mulberry32(Math.floor(rng() * 4294967296)), persona) });
+    this.racers.push(r);
+    return r;
+  }
+  spawnInitial() {
+    const T = this.world.terrain, y = T.heightAt(START_X) - R;
+    this._player = new Racer({ name: 'YOU', hue: 322, isPlayer: true, x: START_X, y, vx: 0, maxDur: CFG.maxDur, ghostT: START_GHOST });
+    this.racers.push(this._player);
+    for (let i = 1; i < CFG.racers; i++) this.newAI(START_X, 0, START_GHOST, 0);
+    this.rankAll();
+  }
+
+  // ---------- CRASH 규칙 ----------
+  // 빠른 쪽(fast)이 느린 쪽(slow)을 부술 수 있는가. 보호 상태는 여기서 보지 않는다.
+  // 속도는 트랙 진행 방향(x) 성분만 비교 → 수직 낙하 속도만으로는 공격이 되지 않는다.
+  canCrash(fast, slow) {
+    const dv = (fast.vx - slow.vx) * KMH;
+    if (dv <= 0) return false;
+    const boosted = fast.boostT > 0;
+    switch (CFG.crashMode) {
+      case 'ABSOLUTE': return dv >= CFG.absKmh;
+      case 'RELATIVE': return dv >= CFG.relMinKmh && fast.vx >= Math.max(1, slow.vx) * (1 + CFG.relRatio);
+      case 'BOOST': return boosted && dv >= CFG.boostMinKmh;
+      case 'HYBRID': return dv >= CFG.hybNormalKmh || (boosted && dv >= CFG.hybBoostKmh);
+      default: return false;
+    }
+  }
+  // 다음 판정 기준 (HUD 표시용): fast가 slow를 부수려면 몇 km/h 더 필요한가
+  crashNeed(fast, slow) {
+    const dv = (fast.vx - slow.vx) * KMH, b = fast.boostT > 0;
+    switch (CFG.crashMode) {
+      case 'ABSOLUTE': return CFG.absKmh - dv;
+      case 'RELATIVE': return Math.max(CFG.relMinKmh, slow.vx * CFG.relRatio * KMH) - dv;
+      case 'BOOST': return b ? CFG.boostMinKmh - dv : Infinity;
+      case 'HYBRID': return (b ? CFG.hybBoostKmh : CFG.hybNormalKmh) - dv;
+      default: return Infinity;
+    }
+  }
+
+  finishFor(r) { return this.world.finishes.find(f => f.idx === r.nextFin) || null; }
+  nextFinishX(r) { const f = this.finishFor(r); return f ? f.x : this.gen.nextFin; }
+
+  // ---------- 진행 ----------
+  update(dt) {
+    if (this.phase === 'countdown') {
+      this.countdown -= dt;
+      const p = this._player;
+      for (const r of this.racers) r.jelly.update(dt, 0, 0, r === p && p.holding ? 1 : 0, 0, -1, 0);
+      if (this.countdown <= 0) { this.phase = 'run'; Bus.emit('go'); }
+      return;
+    }
+    this.time += dt;
+    if (this.phase === 'over') this.overT += dt;
+    this.roles.update(this);
+    this.applyRubber();
+    for (const r of this.racers) if (r.brain && r.alive) r.brain.think(r, this, dt);
+    for (const r of this.racers) r.step(dt, this.world);
+    this.checkFinishes();
+    this.collide();
+    this.rankAll();
+    this.stats.sample(this, dt);
+    // 지형 생성 · 정리
+    let maxX = -1e18, minX = 1e18;
+    for (const r of this.racers) if (r.alive) { if (r.x > maxX) maxX = r.x; if (r.x < minX) minX = r.x; }
+    if (maxX > -1e18) this.gen.ensure(maxX + 12000);
+    this.cleanT = (this.cleanT || 0) - dt;
+    if (this.cleanT <= 0) { this.cleanT = 0.5; this.cleanup(minX); }
+  }
+
+  applyRubber() {
+    const p = this._player, on = CFG.rubber && p.alive && this.phase === 'run';
+    for (const r of this.racers) {
+      if (r.isPlayer || !r.alive) continue;
+      let t = 1, d = 1, m = 0;
+      if (on) {
+        const gap = r.x - p.x, f = clamp((Math.abs(gap) - RUBBER_DEAD) / 3000, 0, 1) * CFG.rubberStr;
+        if (gap < 0) { t = 1 + 0.18 * f; d = 1 - 0.10 * f; } else { t = 1 - 0.12 * f; d = 1 + 0.08 * f; m = 0.5 * f; }
+      }
+      r.thrustMul = t * (r.brain && r.brain.mods ? r.brain.mods.thrust : 1); r.dragMul = d; r.rubberMistake = m;
+    }
+  }
+
+  rankAll() {
+    const alive = this.racers.filter(r => r.alive).sort((a, b) => b.x - a.x);
+    alive.forEach((r, i) => { r.rank = i + 1; });
+    this.ranked = alive;
+  }
+
+  // ---------- 결승선 ----------
+  checkFinishes() {
+    for (const f of this.world.finishes) {
+      if (f.resolved) continue;
+      const cross = [];
+      for (const r of this.racers) {
+        if (!r.alive || r.nextFin !== f.idx || !(r.x0 < f.x && r.x >= f.x)) continue;
+        cross.push({ r, frac: (f.x - r.x0) / Math.max(1e-6, r.x - r.x0) });
+      }
+      // 같은 프레임에 여럿이 넘으면, 프레임 안에서 실제로 먼저 닿은 순서대로 기록
+      cross.sort((a, b) => a.frac - b.frac);
+      for (const c of cross) this.crossFinish(f, c.r, c.frac);
+    }
+    const cf = this.world.finishes.find(f => f.idx === this.curFin);
+    if (cf) this.checkResolve(cf);
+  }
+  participants(f) {
+    let n = f.order.length;
+    for (const r of this.racers) if (r.alive && r.nextFin === f.idx) n++;
+    return n;
+  }
+  crossFinish(f, r, frac) {
+    const pos = f.order.length + 1;
+    r.nextFin = f.idx + 1; r.finishes++;
+    // 생존 슬롯 = min(생존 순위, 이 결승선 참가자 수). 앞선 통과자가 슬롯을 다 채웠다면 이후 통과자는 탈락 확정
+    const slots = Math.min(CFG.surviveRank, this.participants(f) + 1);
+    const q = pos <= slots;
+    const exempt = !q && r.isPlayer && (!CFG.rankElim || CFG.endless);
+    f.order.push({ id: r.id, name: r.name, hue: r.hue, t: +this.time.toFixed(3), isPlayer: r.isPlayer, q, exempt });
+    if (q) { r.lockRank = pos; r.dur = Math.min(r.maxDur, r.dur + CFG.finishHeal); if (r.isPlayer) this.stats.finishesPassed++; }
+    Bus.emit('finish', r, pos, q, f, exempt);
+    if (!q && !exempt) this.eliminate(r, 'RANK', f.idx + 1);
+  }
+  checkResolve(f) {
+    const total = this.participants(f);
+    const slots = Math.min(CFG.surviveRank, total);
+    if (slots <= 0 || f.order.length < slots) return;
+    // 생존 인원이 다 찼다 → 아직 못 넘은 개체는 결승선 5위 이하 확정 (현재 위치 순서)
+    const rest = this.racers.filter(r => r.alive && r.nextFin === f.idx).sort((a, b) => b.x - a.x);
+    const result = f.order.map((o, i) => ({ pos: i + 1, name: o.name, hue: o.hue, isPlayer: o.isPlayer, q: o.q, exempt: o.exempt }));
+    rest.forEach((r, i) => {
+      const pos = f.order.length + i + 1;
+      const exempt = r.isPlayer && (!CFG.rankElim || CFG.endless);
+      result.push({ pos, name: r.name, hue: r.hue, isPlayer: r.isPlayer, q: false, exempt });
+      if (exempt) { r.nextFin = f.idx + 1; Bus.emit('finish', r, pos, false, f, true); }
+      else { this.eliminate(r, 'RANK', f.idx + 1); Bus.emit('finish', r, pos, false, f, false); }
+    });
+    f.resolved = true; f.result = result; f.slots = slots;
+    const p = this._player;
+    if (p) {
+      const mine = result.find(x => x.isPlayer);
+      if (mine) this.stats.rounds.push({ round: f.idx + 1, pos: mine.pos, of: result.length, qualified: mine.q, exempt: !!mine.exempt, timeSec: +this.time.toFixed(1), dur: p.dur });
+    }
+    this.curFin = f.idx + 1;
+    for (const r of this.racers) r.lockRank = 0;
+    this.refill(f.idx + 1);
+    Bus.emit('roundEnd', f, result);
+  }
+  eliminate(r, reason, round) {
+    if (!r.alive) return;
+    r.eliminate(reason);
+    this.stats.eliminations.push({ name: r.name, reason, round, t: +this.time.toFixed(1), isPlayer: r.isPlayer });
+    if (r.isPlayer) { this.stats.elimCause = reason; this.stats.elimRound = round; this.phase = 'over'; this.overT = 0; Bus.emit('playerOut', r, reason); }
+  }
+  // 탈락한 만큼 새 경쟁자 보충 (가장 뒤에 있는 생존자 뒤쪽으로 진입)
+  refill(nextFin) {
+    const alive = this.racers.filter(r => r.alive);
+    const need = CFG.racers - alive.length;
+    if (need <= 0 || !alive.length) return;
+    const tail = alive.reduce((a, b) => (a.x < b.x ? a : b));
+    const v = Math.max(900, tail.vx) ;
+    for (let i = 0; i < need; i++) {
+      const x = tail.x - 500 - i * 260 - this.rngAI.range(0, 200);
+      const r = this.newAI(x, v * this.rngAI.range(1.0, 1.1), SPAWN_GHOST, nextFin);
+      r.y = this.world.terrain.heightAt(x) - R - 220; r.vy = 200; r.grounded = false; r.airTime = 0.01;
+      r.spawnT = 0;
+      Bus.emit('spawn', r);
+    }
+  }
+
+  // ---------- 접촉 · CRASH ----------
+  collide() {
+    const list = this.racers.filter(r => r.alive);
+    const D = 2 * R, D2 = D * D;
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      for (let j = i + 1; j < list.length; j++) {
+        const b = list[j];
+        const key = a.id < b.id ? a.id * 100000 + b.id : b.id * 100000 + a.id;
+        // 빠른 리젝트: 이번 프레임 이동 구간이 x로 겹치지 않으면 접촉 없음
+        const aL = Math.min(a.x0, a.x), aR = Math.max(a.x0, a.x), bL = Math.min(b.x0, b.x), bR = Math.max(b.x0, b.x);
+        if (aR + D + CONTACT_EXIT < bL || bR + D + CONTACT_EXIT < aL) { this.contacts.delete(key); continue; }
+        // 연속 충돌 판정: 프레임 시작→끝 상대 이동의 최근접 거리 (고속 관통 누락 방지)
+        const dx0 = a.x0 - b.x0, dy0 = a.y0 - b.y0, dx1 = a.x - b.x, dy1 = a.y - b.y;
+        const ex = dx1 - dx0, ey = dy1 - dy0, ee = ex * ex + ey * ey;
+        let t = ee > 1e-9 ? -(dx0 * ex + dy0 * ey) / ee : 1;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const mx = dx0 + ex * t, my = dy0 + ey * t;
+        const dmin2 = mx * mx + my * my;
+        const touching = dmin2 < D2;
+        if (touching) {
+          if (!this.contacts.has(key)) { this.contacts.set(key, this.time); this.onContact(a, b, t); }
+        } else if (dx1 * dx1 + dy1 * dy1 > (D + CONTACT_EXIT) * (D + CONTACT_EXIT)) this.contacts.delete(key);
+      }
+    }
+  }
+  onContact(a, b, t) {
+    const fast = a.vx >= b.vx ? a : b, slow = fast === a ? b : a;
+    const dv = (fast.vx - slow.vx) * KMH;
+    const aiOnly = !a.isPlayer && !b.isPlayer;
+    if (aiOnly && !CFG.aiVsAi) { this.stats.contact(a, b, dv, 'pass'); return; }
+    if (a.shielded || b.shielded) { this.stats.contact(a, b, dv, 'protected'); return; }
+    if (CFG.crashMode === 'OFF' || !this.canCrash(fast, slow)) { this.stats.contact(a, b, dv, 'pass'); Bus.emit('touch', fast, slow, dv); return; }
+    this.stats.contact(a, b, dv, 'crash');
+    // CRASH: 빠른 쪽은 속도 그대로 관통, 느린 쪽은 내구도 −1 · 강한 감속 · 일시 탈선
+    const cx = lerp(slow.x0, slow.x, t), cy = lerp(slow.y0, slow.y, t);
+    const res = slow.takeHit(fast, CFG.endless && slow.isPlayer);
+    fast.s.crashWin++; fast.winFlash = 1;
+    if (res === 'break') this.eliminate(slow, 'BREAK', slow.nextFin + 1);
+    this.stats.crashEvent(this, fast, slow, dv, res);
+    Bus.emit('crash', fast, slow, dv, res, cx, cy);
+  }
+
+  cleanup(minX) {
+    const left = minX - 3000;
+    for (let i = this.racers.length - 1; i >= 0; i--) {
+      const r = this.racers[i];
+      if (!r.alive && r.outT > 1.6 && !r.isPlayer) { this.outList.push(r); this.racers.splice(i, 1); }
+    }
+    if (this.outList.length > 40) this.outList.splice(0, this.outList.length - 40);
+    this.world.pads = this.world.pads.filter(pd => pd.x2 > left);
+    this.world.signs = this.world.signs.filter(s => s.x > left);
+    this.world.finishes = this.world.finishes.filter(f => !f.resolved || f.x > left);
+    this.world.terrain.trim(left - 2000);
+    // 끝난 접촉 기록 정리
+    if (this.contacts.size > 200) this.contacts.clear();
+  }
+}
+// 통계 훅은 한 번만 등록하고 현재 레이스로 보낸다 (재시작해도 핸들러가 쌓이지 않음)
+Race.current = null;
+Bus.on('land', (r, q) => { if (Race.current) Race.current.stats.landing(r, q); });
+Bus.on('jump', r => { const R0 = Race.current; if (R0) { if (r.isPlayer) R0.stats.jumps++; else R0.stats.aiJumps++; } });
+LAB.Race = Race;

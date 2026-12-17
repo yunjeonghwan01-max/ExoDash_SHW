@@ -1,0 +1,208 @@
+'use strict';
+// =====================================================================
+//  LAB 실시간 설정 패널 — CFG_SCHEMA 에서 자동 생성. 열면 주행 일시정지.
+// =====================================================================
+const Panel = (() => {
+  const $ = id => document.getElementById(id);
+  const TABS = ['RACE', 'CONTROL', 'CRASH', 'TRACK', 'SYSTEM', 'STATS'];
+  const APPLY_TXT = { live: '즉시', next: '다음 결승선부터', restart: '재시작 필요' };
+  let tab = 'RACE', pendingRestart = false, onClose = null;
+  const el = $('labPanel'), body = $('lpBody'), tabsEl = $('lpTabs');
+
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 1600);
+  }
+  function fmt(s, v) {
+    if (s.type === 'range') { const d = s.step < 1 ? (s.step < 0.1 ? 2 : (s.step % 0.1 ? 2 : 1)) : 0; return (+v).toFixed(d); }
+    return String(v);
+  }
+  function markRestart(s) {
+    if (s.apply === 'restart') { pendingRestart = true; refreshFoot(); }
+  }
+  function refreshFoot() {
+    $('lpRestartNote').classList.toggle('hidden', !pendingRestart);
+    for (const id of ['lpRestart', 'lpSameSeed', 'lpNewSeed']) $(id).classList.toggle('pulse', pendingRestart);
+  }
+  function quick() {
+    $('qJump').textContent = '수동 점프 ' + (CFG.manualJump ? 'ON' : 'OFF');
+    $('qJump').classList.toggle('on', CFG.manualJump);
+    $('qCrash').textContent = 'CRASH · ' + CFG.crashMode;
+    $('qCrash').classList.toggle('on', CFG.crashMode !== 'OFF');
+  }
+  function row(s) {
+    const r = document.createElement('div'); r.className = 'lp-row';
+    const head = document.createElement('div'); head.className = 'lp-rhead';
+    head.innerHTML = `<span class="lp-label">${s.label}</span><span class="lp-badge ${s.apply}">${APPLY_TXT[s.apply]}</span>`;
+    r.appendChild(head);
+    const ctl = document.createElement('div'); ctl.className = 'lp-ctl';
+    if (s.type === 'range' || s.type === 'number') {
+      let rng = null;
+      if (s.type === 'range') {
+        rng = document.createElement('input'); rng.type = 'range'; rng.min = s.min; rng.max = s.max; rng.step = s.step; rng.value = CFG[s.key];
+        ctl.appendChild(rng);
+      }
+      const num = document.createElement('input'); num.type = 'number'; num.inputMode = 'decimal';
+      num.min = s.min; num.max = s.max; num.step = s.step || 1; num.value = fmt(s, CFG[s.key]); num.className = 'lp-num' + (s.type === 'number' ? ' wide' : '');
+      ctl.appendChild(num);
+      if (s.unit) { const u = document.createElement('span'); u.className = 'lp-unit'; u.textContent = s.unit; ctl.appendChild(u); }
+      const commit = v => { Config.set(s.key, v); num.value = fmt(s, CFG[s.key]); if (rng) rng.value = CFG[s.key]; markRestart(s); quick(); };
+      if (rng) rng.addEventListener('input', () => { Config.set(s.key, +rng.value); num.value = fmt(s, CFG[s.key]); markRestart(s); });
+      num.addEventListener('change', () => commit(+num.value));
+      num.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') num.blur(); });
+    } else if (s.type === 'bool') {
+      const b = document.createElement('button'); b.className = 'lp-toggle';
+      const paint = () => { b.textContent = CFG[s.key] ? 'ON' : 'OFF'; b.classList.toggle('on', !!CFG[s.key]); };
+      paint();
+      b.addEventListener('click', () => { Config.set(s.key, !CFG[s.key]); paint(); markRestart(s); quick(); if (s.key === 'sound') Sfx.setMuted(!CFG.sound); });
+      ctl.appendChild(b);
+    } else if (s.type === 'select') {
+      const g = document.createElement('div'); g.className = 'lp-seg';
+      for (const o of s.options) {
+        const b = document.createElement('button'); b.textContent = o; b.classList.toggle('on', CFG[s.key] === o);
+        b.addEventListener('click', () => { Config.set(s.key, o); [...g.children].forEach(c => c.classList.toggle('on', c.textContent === CFG[s.key])); markRestart(s); quick(); });
+        g.appendChild(b);
+      }
+      ctl.appendChild(g);
+    }
+    r.appendChild(ctl);
+    const d = document.createElement('div'); d.className = 'lp-desc'; d.textContent = s.desc; r.appendChild(d);
+    return r;
+  }
+  function btn(text, fn, cls = '') { const b = document.createElement('button'); b.className = 'lp-btn ' + cls; b.textContent = text; b.addEventListener('click', fn); return b; }
+  function section(title) { const h = document.createElement('div'); h.className = 'lp-sec'; h.textContent = title; return h; }
+
+  function render() {
+    tabsEl.innerHTML = '';
+    for (const t of TABS) {
+      const b = document.createElement('button'); b.textContent = t; b.classList.toggle('on', t === tab);
+      b.addEventListener('click', () => { tab = t; render(); }); tabsEl.appendChild(b);
+    }
+    body.innerHTML = '';
+    if (tab === 'STATS') { renderStats(); return; }
+    if (tab === 'CRASH') {
+      const n = document.createElement('div'); n.className = 'lp-note';
+      n.innerHTML = '속도는 <b>트랙 진행 방향(수평) 성분</b>만 비교한다. 수직 낙하 속도로는 공격이 되지 않는다. 기준 미만 접촉은 서로 통과 (감속·막힘 없음).';
+      body.appendChild(n);
+    }
+    for (const s of CFG_SCHEMA) if (s.tab === tab) body.appendChild(row(s));
+    if (tab === 'TRACK') {
+      const r = LAB.race;
+      const n = document.createElement('div'); n.className = 'lp-note';
+      n.textContent = `현재 주행: Seed ${r ? r.seed : '-'} · ${r ? r.presetName : '-'} · 결승선 간격은 RACE › 라운드 길이`;
+      body.appendChild(n);
+      const g = document.createElement('div'); g.className = 'lp-btns';
+      g.appendChild(btn('같은 Seed로 재시작', () => restart('same'), 'primary'));
+      g.appendChild(btn('새 Seed로 재시작', () => restart('new')));
+      body.appendChild(g);
+    }
+    if (tab === 'SYSTEM') {
+      body.appendChild(section('실행'));
+      let g = document.createElement('div'); g.className = 'lp-btns';
+      g.appendChild(btn('즉시 재시작', () => restart('auto'), 'primary'));
+      g.appendChild(btn('기본 설정 복원', () => { if (confirm('모든 LAB 설정을 기본값으로 되돌릴까요?')) { Config.reset(); Sfx.setMuted(!CFG.sound); pendingRestart = true; refreshFoot(); render(); quick(); toast('기본값 복원 — 재시작하면 모두 적용'); } }));
+      body.appendChild(g);
+      body.appendChild(section('설정 저장 / 불러오기 (이 기기)'));
+      const slots = Config.slots();
+      g = document.createElement('div'); g.className = 'lp-btns';
+      for (const i of [1, 2, 3]) {
+        g.appendChild(btn(`슬롯 ${i} 저장`, () => { Config.saveSlot(i); toast(`슬롯 ${i}에 저장`); render(); }));
+        g.appendChild(btn(slots[i] ? `슬롯 ${i} 불러오기` : `슬롯 ${i} (비어 있음)`, () => { if (Config.loadSlot(i)) { Sfx.setMuted(!CFG.sound); pendingRestart = true; refreshFoot(); render(); quick(); toast(`슬롯 ${i} 불러옴`); } }, slots[i] ? '' : 'dim'));
+      }
+      body.appendChild(g);
+      g = document.createElement('div'); g.className = 'lp-btns';
+      g.appendChild(btn('설정 JSON 복사', () => copyText(JSON.stringify(CFG, null, 1), '설정 JSON 복사됨')));
+      g.appendChild(btn('JSON 붙여넣어 적용', () => {
+        const t = prompt('설정 JSON을 붙여넣으세요');
+        if (!t) return;
+        try { Object.assign(CFG, Config.sanitize(Object.assign({}, CFG, JSON.parse(t)))); Config.save(); pendingRestart = true; refreshFoot(); render(); quick(); toast('적용됨'); } catch (e) { toast('JSON 형식 오류'); }
+      }));
+      body.appendChild(g);
+      const n = document.createElement('div'); n.className = 'lp-note';
+      n.innerHTML = `설정은 자동 저장되어 새로고침 후에도 유지됩니다 (localStorage: <code>${CFG_KEY}</code>, 전시판과 분리). 온라인 랭킹에는 기록하지 않습니다.<br>단축키: Space 가속 · W/↑ 점프 · J 수동 점프 ON/OFF · L 패널 · R 재시작 · P 일시정지<br>build ${LAB.BUILD} · <a href="../../" target="_blank" rel="noopener">전시 버전 열기</a>`;
+      body.appendChild(n);
+    }
+  }
+
+  // ---------- STATS ----------
+  function bars(title, labels, vals, col) {
+    const w = document.createElement('div'); w.className = 'st-bars';
+    const max = Math.max(1, ...vals);
+    w.innerHTML = `<div class="st-bt">${title}</div>` + labels.map((l, i) => `<div class="st-b"><span>${l}</span><i style="width:${(vals[i] / max * 100).toFixed(0)}%;background:${col}"></i><b>${vals[i]}</b></div>`).join('');
+    return w;
+  }
+  function renderStats() {
+    const r = LAB.race;
+    if (!r) { body.textContent = '아직 기록이 없습니다.'; return; }
+    const s = r.stats.summary(r);
+    body.appendChild(section('이번 주행 (현재까지)'));
+    const grid = document.createElement('div'); grid.className = 'st-grid';
+    const items = [
+      ['플레이 시간', s.playTimeSec + 's'], ['통과 결승선', s.finishesPassed], ['평균 속도', s.avgKmh + 'km/h'], ['최고 속도', s.maxKmh + 'km/h'],
+      ['평균 순위', s.avgRank], ['순위 변화', s.rankChanges], ['추월 / 피추월', s.overtakes + ' / ' + s.overtaken], ['주변 경쟁자(30m)', s.avgNearbyRivals],
+      ['접촉 (전체/나)', s.contacts.all + ' / ' + s.contacts.player], ['CRASH 승 / 패', s.crash.win + ' / ' + s.crash.lose], ['연속 피격', s.crash.chainHits], ['완전 파괴(전체)', s.crash.breaksAll],
+      ['피격 후 손실', s.avgLossAfterCrashM + 'm'], ['피격 후 순위 하락', s.avgRankDropAfterCrash], ['선두-후미 거리', s.avgLeaderTailGapM + 'm'], ['PERFECT 성공률', s.perfectRate + '%'],
+      ['AI PERFECT률', s.aiPerfectRate + '%'], ['수동 점프 (나/AI)', s.manualJumps + ' / ' + s.aiManualJumps], ['AI끼리 CRASH', s.crash.aiVsAi], ['탈락 원인', s.eliminatedBy || '-'],
+    ];
+    grid.innerHTML = items.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('');
+    body.appendChild(grid);
+    body.appendChild(bars('접촉 순간 속도 차이 (km/h) — 전체', s.dvBucketsKmh, s.dvAll, '#7f9cff'));
+    body.appendChild(bars('그 중 CRASH 발생', s.dvBucketsKmh, s.dvCrash, '#ff4f6a'));
+    if (s.rounds.length) {
+      body.appendChild(section('라운드별 결승 순위'));
+      const d = document.createElement('div'); d.className = 'lp-note';
+      d.innerHTML = s.rounds.map(x => `R${x.round}: <b>${x.pos}/${x.of}</b> ${x.qualified ? '✔' : x.exempt ? '(면제)' : '✕'} @${x.timeSec}s`).join(' · ');
+      body.appendChild(d);
+    }
+    const g = document.createElement('div'); g.className = 'lp-btns';
+    g.appendChild(btn('결과 + 설정 JSON 복사', () => copyText(JSON.stringify(LAB.exportRecord(), null, 1), 'JSON 복사됨 — GPT/Claude에 붙여넣기'), 'primary'));
+    g.appendChild(btn('텍스트 요약 복사', () => copyText(LAB.textSummary(LAB.exportRecord()), '요약 복사됨')));
+    body.appendChild(g);
+    const h = History.list();
+    body.appendChild(section(`지난 기록 (${h.length}개, 이 기기)`));
+    const hl = document.createElement('div'); hl.className = 'lp-note';
+    hl.innerHTML = h.slice().reverse().map(x => `${x.at.slice(5, 16).replace('T', ' ')} · ${x.settings.preset}/${x.settings.crashMode}/점프${x.settings.manualJump ? 'ON' : 'OFF'} · 결승선 ${x.summary.finishesPassed} · ${x.summary.eliminatedBy || '-'} · ${x.summary.avgKmh}km/h`).join('<br>') || '없음';
+    body.appendChild(hl);
+    const g2 = document.createElement('div'); g2.className = 'lp-btns';
+    g2.appendChild(btn('전체 기록 JSON 복사', () => copyText(JSON.stringify(History.list(), null, 1), '전체 기록 복사됨')));
+    g2.appendChild(btn('기록 지우기', () => { if (confirm('지난 기록을 지울까요?')) { History.clear(); render(); } }, 'dim'));
+    body.appendChild(g2);
+  }
+
+  function copyText(text, msg) {
+    const done = () => toast(msg || '복사됨');
+    const fallback = () => {
+      const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;left:0;top:0;opacity:0.01;width:10px;height:10px';
+      document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+      let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      if (ok) done(); else { showText(text); }
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+  }
+  // 복사가 막힌 환경: 직접 길게 눌러 복사할 수 있게 텍스트 창으로 보여준다
+  function showText(text) {
+    $('copyArea').value = text; $('copyBox').classList.remove('hidden');
+    setTimeout(() => { $('copyArea').focus(); $('copyArea').select(); }, 50);
+  }
+  function restart(mode) { pendingRestart = false; refreshFoot(); close(false); LAB.restart(mode); }
+
+  function open(cb) { onClose = cb; el.classList.remove('hidden'); render(); quick(); refreshFoot(); }
+  function close(resume = true) { el.classList.add('hidden'); const f = onClose; onClose = null; if (resume && f) f(); }
+  function isOpen() { return !el.classList.contains('hidden'); }
+
+  $('lpClose').addEventListener('click', () => close(true));
+  $('lpRestart').addEventListener('click', () => restart('auto'));
+  $('lpSameSeed').addEventListener('click', () => restart('same'));
+  $('lpNewSeed').addEventListener('click', () => restart('new'));
+  $('qJump').addEventListener('click', () => { Config.set('manualJump', !CFG.manualJump); quick(); if (tab === 'CONTROL') render(); });
+  $('qCrash').addEventListener('click', () => { tab = 'CRASH'; render(); });
+  $('copyClose').addEventListener('click', () => $('copyBox').classList.add('hidden'));
+  // 패널 안 입력은 게임으로 새지 않게
+  el.addEventListener('pointerdown', e => e.stopPropagation());
+  el.addEventListener('keydown', e => { if (e.key !== 'Escape') e.stopPropagation(); });
+
+  return { open, close, isOpen, render, toast, copyText, quick, setTab(t) { tab = t; } };
+})();
+LAB.Panel = Panel;

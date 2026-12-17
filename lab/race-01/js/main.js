@@ -1,0 +1,212 @@
+'use strict';
+// =====================================================================
+//  메인 루프 · 입력 · 화면 전환 · 결과 내보내기 · 캐시 버전 확인
+// =====================================================================
+(() => {
+  const $ = id => document.getElementById(id);
+  LAB.state = 'title';          // title | play | pause | panel | result
+  let race = null, resultShown = false, lastCount = 4;
+  const holdPointers = new Set();
+  let keyHold = false;
+  const input = { get down() { return holdPointers.size > 0 || keyHold; } };
+
+  function show(id) { for (const s of ['title', 'pause', 'result']) $(s).classList.toggle('hidden', s !== id); }
+  function setHud(on) { $('hudBtns').classList.toggle('hidden', !on); refreshJumpBtn(); }
+  function refreshJumpBtn() { $('jumpBtn').classList.toggle('hidden', !(CFG.manualJump && LAB.state === 'play')); if (typeof measureJump === 'function') measureJump(); }
+
+  // ---------- 레이스 시작 ----------
+  function pickSeed(mode) {
+    if (mode === 'new' || (mode === 'auto' && !CFG.seedLock)) Config.set('seed', newSeed());
+    return CFG.seed;
+  }
+  function startRace(mode = 'auto') {
+    const seed = pickSeed(mode);
+    race = new Race(seed);
+    race.presetName = CFG.preset;
+    LAB.race = race;
+    FX.reset(); View.reset(race.player); View.update(0.016, race);
+    holdPointers.clear(); keyHold = false; resultShown = false; lastCount = 4;
+    LAB.state = 'play'; show(null); setHud(true);
+    if (CFG.sound) { Sfx.init(); Sfx.bgm(true); }
+  }
+  LAB.restart = mode => { Sfx.init(); startRace(mode); };
+
+  // ---------- 결과 기록 ----------
+  LAB.exportRecord = () => {
+    const r = race;
+    return {
+      lab: 'ExoDASH RACE LAB 01', build: LAB.BUILD, at: new Date().toISOString(),
+      device: { w: FW, h: FH, dpr: DPR, touch: 'ontouchstart' in window, ua: navigator.userAgent.slice(0, 120) },
+      seed: r ? r.seed : CFG.seed, preset: r ? r.presetName : CFG.preset,
+      settings: Object.assign({}, CFG),
+      summary: r ? r.stats.summary(r) : null,
+      roundsResult: r ? r.world.finishes.filter(f => f.result).map(f => ({ round: f.idx + 1, result: f.result.map(x => `${x.pos}.${x.name}${x.q ? '' : x.exempt ? '(면제)' : '(탈락)'}`) })) : [],
+    };
+  };
+  LAB.textSummary = rec => {
+    const s = rec.summary || {}, c = rec.settings;
+    return [
+      `[ExoDASH RACE LAB 01] ${rec.at.slice(0, 16)} build ${rec.build}`,
+      `설정: ${c.preset} · seed ${rec.seed} · 참가 ${c.racers} · TOP${c.surviveRank} 생존 · 라운드 ${c.roundLen}m · AI능력 ${c.aiSkill} · 실수 ×${c.aiMistake} · 보정 ${c.rubber ? c.rubberStr : 'OFF'}`,
+      `조작: 수동점프 ${c.manualJump ? 'ON' : 'OFF'} (강도 ${c.jumpPower}, 쿨 ${c.jumpCd}s, 착지보상 ×${c.jumpLandMul}) · 가속 ${c.thrust} · PERFECT ${c.perfectWin}s ×${c.perfectMul}`,
+      `CRASH: ${c.crashMode} (A ${c.absKmh} / B ${c.relMinKmh}+${Math.round(c.relRatio * 100)}% / C ${c.boostMinKmh} / D ${c.hybNormalKmh}·${c.hybBoostKmh}) · 내구도 ${c.maxDur} · 감속 ${c.crashDecel} · 탈선 ${c.derailT}s · 무적 ${c.invulnT}s · 회복 ${c.finishHeal}`,
+      `결과: ${s.playTimeSec}s · 결승선 ${s.finishesPassed}개 · 탈락 ${s.eliminatedBy || '없음'}(R${s.eliminatedRound || '-'})`,
+      `속도: 평균 ${s.avgKmh} / 최고 ${s.maxKmh} km/h · 평균 순위 ${s.avgRank} · 순위변화 ${s.rankChanges} · 추월 ${s.overtakes}/피추월 ${s.overtaken} · 주변 ${s.avgNearbyRivals}명 · 선두-후미 ${s.avgLeaderTailGapM}m`,
+      `접촉 ${s.contacts && s.contacts.all}(나 ${s.contacts && s.contacts.player}) · CRASH 승 ${s.crash && s.crash.win}/패 ${s.crash && s.crash.lose} · 연속피격 ${s.crash && s.crash.chainHits} · 파괴(전체) ${s.crash && s.crash.breaksAll} · 피격 후 손실 ${s.avgLossAfterCrashM}m · 순위하락 ${s.avgRankDropAfterCrash}`,
+      `착지: PERFECT ${s.perfectRate}% (AI ${s.aiPerfectRate}%) · 수동점프 ${s.manualJumps}회 · 라운드: ${(s.rounds || []).map(x => x.pos + '/' + x.of).join(' ')}`,
+      `접촉 속도차 분포(km/h ${(s.dvBucketsKmh || []).join(',')}): 전체 [${s.dvAll}] / CRASH [${s.dvCrash}]`,
+    ].join('\n');
+  };
+
+  function showResult() {
+    resultShown = true; FX.roundCard = null; FX.banners.length = 0; LAB.state = 'result'; setHud(false);
+    const rec = LAB.exportRecord(), s = rec.summary;
+    History.push(rec);
+    const p = race.player;
+    $('resTitle').textContent = p.outReason === 'BREAK' ? 'DESTROYED' : 'ELIMINATED';
+    $('resReason').textContent = p.outReason === 'BREAK' ? `CRASH로 내구도 0 · ROUND ${s.eliminatedRound}` : `ROUND ${s.eliminatedRound} 결승선 생존 순위(TOP ${CFG.surviveRank}) 밖`;
+    const items = [
+      ['통과 결승선', s.finishesPassed], ['플레이 시간', s.playTimeSec + 's'], ['평균 / 최고', s.avgKmh + ' / ' + s.maxKmh],
+      ['평균 순위', s.avgRank], ['추월 / 피추월', s.overtakes + ' / ' + s.overtaken], ['CRASH 승 / 패', s.crash.win + ' / ' + s.crash.lose],
+      ['PERFECT', s.perfectRate + '%'], ['접촉', s.contacts.player], ['수동 점프', s.manualJumps],
+    ];
+    $('resGrid').innerHTML = items.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('');
+    $('resRounds').innerHTML = s.rounds.map(x => `<span class="${x.qualified ? 'ok' : x.exempt ? 'ex' : 'no'}">R${x.round} ${x.pos}/${x.of}</span>`).join('') || '<span class="no">첫 결승선 전 탈락</span>';
+    $('resMeta').textContent = `Seed ${race.seed} · ${race.presetName} · CRASH ${CFG.crashMode} · 수동 점프 ${CFG.manualJump ? 'ON' : 'OFF'}`;
+    show('result');
+    Sfx.bgm(false); Sfx.silenceWind();
+  }
+
+  // ---------- 일시정지 / 패널 ----------
+  function pause() { if (LAB.state !== 'play') return; LAB.state = 'pause'; show('pause'); setHud(false); Sfx.silenceWind(); holdPointers.clear(); keyHold = false; }
+  function resume() { if (LAB.state !== 'pause') return; LAB.state = 'play'; show(null); setHud(true); }
+  function openPanel() {
+    if (Panel.isOpen()) return;
+    const prev = LAB.state;
+    if (prev === 'play') { LAB.state = 'panel'; setHud(false); Sfx.silenceWind(); }
+    holdPointers.clear(); keyHold = false;
+    Panel.open(() => { if (LAB.state === 'panel') { LAB.state = 'play'; setHud(true); } refreshJumpBtn(); refreshTitleMeta(); });
+  }
+  LAB.openPanel = openPanel;
+
+  // ---------- 입력 ----------
+  canvas.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    Sfx.init();
+    if (LAB.state === 'play') holdPointers.add(e.pointerId);
+  });
+  const release = e => holdPointers.delete(e.pointerId);
+  window.addEventListener('pointerup', release);
+  window.addEventListener('pointercancel', release);
+  window.addEventListener('blur', () => { holdPointers.clear(); keyHold = false; });
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  // 점프 버튼: 별도 포인터 (가속 중인 손가락과 동시에)
+  const jb = $('jumpBtn');
+  jb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); Sfx.init(); requestJump(); jb.classList.add('down'); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => jb.addEventListener(ev, () => jb.classList.remove('down')));
+  jb.addEventListener('contextmenu', e => e.preventDefault());
+  function requestJump() { if (LAB.state === 'play' && race && race.phase !== 'countdown') race.player.jumpReq = 0.12; }
+  function toggleJump() { Config.set('manualJump', !CFG.manualJump); refreshJumpBtn(); pop('수동 점프 ' + (CFG.manualJump ? 'ON' : 'OFF'), CFG.manualJump ? '#3dff7a' : '#ffffff', 30); Panel.quick(); }
+
+  $('labBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); openPanel(); });
+  $('pauseBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pause(); });
+  $('btnStart').addEventListener('click', () => { Sfx.init(); startRace('auto'); });
+  $('btnTitleLab').addEventListener('click', () => openPanel());
+  $('btnResume').addEventListener('click', resume);
+  $('btnPauseLab').addEventListener('click', () => { show(null); LAB.state = 'play'; openPanel(); });
+  $('btnPauseRestart').addEventListener('click', () => startRace('auto'));
+  $('btnRetrySame').addEventListener('click', () => startRace('same'));
+  $('btnRetryNew').addEventListener('click', () => startRace('new'));
+  $('btnResCopy').addEventListener('click', () => Panel.copyText(JSON.stringify(LAB.exportRecord(), null, 1), '결과 + 설정 JSON 복사됨'));
+  $('btnResText').addEventListener('click', () => Panel.copyText(LAB.textSummary(LAB.exportRecord()), '요약 복사됨'));
+  $('btnResLab').addEventListener('click', () => { Panel.setTab('STATS'); openPanel(); });
+  $('rotateHint').addEventListener('click', () => $('rotateHint').classList.add('dismissed'));
+
+  window.addEventListener('keydown', e => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    const c = e.code;
+    if (Panel.isOpen()) { if ((c === 'Escape' || c === 'KeyL') && !e.repeat) Panel.close(true); return; }
+    if (c === 'Space') { e.preventDefault(); if (LAB.state === 'play') keyHold = true; else if ((LAB.state === 'title' || LAB.state === 'result') && !e.repeat) { Sfx.init(); startRace(LAB.state === 'result' ? 'same' : 'auto'); } }
+    else if (c === 'KeyW' || c === 'ArrowUp') { e.preventDefault(); if (!e.repeat) requestJump(); }
+    else if (c === 'KeyJ' && !e.repeat) toggleJump();
+    else if (c === 'KeyL' && !e.repeat) openPanel();
+    else if (c === 'KeyR' && !e.repeat && LAB.state !== 'title') startRace('auto');
+    else if ((c === 'Escape' || c === 'KeyP') && !e.repeat) { if (LAB.state === 'play') pause(); else if (LAB.state === 'pause') resume(); }
+  });
+  window.addEventListener('keyup', e => { if (e.code === 'Space') keyHold = false; });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && LAB.state === 'play') pause(); });
+
+  // ---------- 메인 루프 ----------
+  let autopilot = null; // 테스트용: 플레이어를 AI 두뇌로 운전
+  function tickFrame(rdt) {
+    View.time += rdt;
+    let dt = rdt;
+    const running = LAB.state === 'play' || (LAB.state === 'result' && race);
+    if (!running) dt = 0;
+    if (FX.hitstop > 0) { FX.hitstop -= rdt; dt = 0; }
+    if (FX.slowT > 0) { FX.slowT -= rdt; dt *= FX.slowScale; }
+    if (race) {
+      if (autopilot && race.player.alive && LAB.state === 'play') autopilot.think(race.player, race, dt || 1 / 60);
+      else race.player.holding = input.down && LAB.state === 'play';
+      if (dt > 0) {
+        race.update(dt);
+        if (race.phase === 'countdown') { const c = Math.ceil(race.countdown); if (c !== lastCount && c > 0 && c <= 3) { lastCount = c; if (CFG.sound) Sfx.count(c); } }
+        updateJellies(race, dt);
+      }
+      updateFX(dt, LAB.state === 'pause' || LAB.state === 'panel' ? 0 : rdt);
+      if (LAB.state !== 'pause' && LAB.state !== 'panel') View.update(rdt, race);
+      if (LAB.state === 'play' && CFG.sound) Sfx.wind(race.player.alive ? clamp(race.player.speed / 3200, 0, 1.3) : 0);
+      if (race.phase === 'over' && race.overT > 2.2 && !resultShown && LAB.state === 'play') showResult();
+    }
+  }
+  function measureJump() { const b = $('jumpBtn'); HUD.jumpH = b.classList.contains('hidden') ? 30 : b.getBoundingClientRect().height + 20; }
+  window.addEventListener('resize', () => setTimeout(measureJump, 50));
+  function render(rdt) {
+    if (!race) { ctx.setTransform(DPR, 0, 0, DPR, 0, 0); drawSky(SKY_HUE); drawParallax(SKY_HUE); return; }
+    renderWorld(race);
+    withSafe(() => { if (LAB.state !== 'title') drawHUD(race, rdt); });
+  }
+  let last = performance.now();
+  function frame(now) {
+    let rdt = (now - last) / 1000; last = now;
+    if (!(rdt > 0)) rdt = 0;
+    if (race && LAB.state === 'play') race.stats.frame(rdt * 1000);
+    HUD.frameAcc += rdt; HUD.frameN++;
+    if (HUD.frameAcc > 0.5) { HUD.fps = HUD.frameN / HUD.frameAcc; HUD.frameAcc = 0; HUD.frameN = 0; }
+    if (rdt > 0.05) rdt = 0.05;
+    tickFrame(rdt);
+    render(rdt);
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- 시작 ----------
+  Sfx.setMuted(!CFG.sound);
+  $('buildTag').textContent = `build ${LAB.BUILD}`;
+  function refreshTitleMeta() { $('titleMeta').textContent = `Seed ${CFG.seed}${CFG.seedLock ? ' (고정)' : ''} · ${CFG.preset} · CRASH ${CFG.crashMode} · 수동 점프 ${CFG.manualJump ? 'ON' : 'OFF'} · 참가 ${CFG.racers}명`; }
+  refreshTitleMeta();
+  show('title'); setHud(false);
+  requestAnimationFrame(frame);
+
+  // 모바일 캐시: 서버의 version.json 이 지금 실행 중인 빌드와 다르면 새 주소로 다시 연다
+  if (location.protocol.startsWith('http')) {
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(v => {
+      if (!v || !v.build || v.build === LAB.BUILD) return;
+      const u = new URL(location.href);
+      if (u.searchParams.get('b') === v.build) return; // 이미 한 번 시도함 (무한 새로고침 방지)
+      u.searchParams.set('b', v.build); location.replace(u.toString());
+    }).catch(() => {});
+  }
+
+  // ---------- 테스트 / 디버그 API ----------
+  window.RaceLab = {
+    get race() { return race; }, get state() { return LAB.state; }, CFG, Config, Bus, FX, View,
+    start(mode = 'auto') { startRace(mode); },
+    hold(v) { keyHold = !!v; }, jump: requestJump,
+    autopilot(on, persona = 'steady') { autopilot = on ? new AIBrain(mulberry32(99), persona) : null; if (autopilot) autopilot.startDelay = 0; },
+    holdPointers,
+    // 실시간을 기다리지 않고 sec 초만큼 시뮬레이션 (fn: 매 프레임 콜백)
+    sim(sec, fn) { for (let i = 0; i < Math.round(sec * 60); i++) { if (fn) fn(race); tickFrame(1 / 60); } render(1 / 60); },
+    render() { render(1 / 60); },
+    exportRecord: LAB.exportRecord, textSummary: LAB.textSummary, openPanel, pause, resume, showResult,
+  };
+})();

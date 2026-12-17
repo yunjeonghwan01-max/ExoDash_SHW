@@ -1,0 +1,547 @@
+'use strict';
+// =====================================================================
+//  화면 · 카메라 · 월드 그리기 (전시판 하늘/산/트랙/구체 표현을 다중 레이서용으로 옮김)
+// =====================================================================
+const canvas = document.getElementById('game');
+let ctx = canvas.getContext('2d');
+let W = 0, H = 0, DPR = 1, FW = 0, FH = 0, safeOn = false;
+const SAFE = { l: 0, t: 0, r: 0, b: 0 };
+const safeProbe = document.createElement('div');
+safeProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;' +
+  'padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+document.body.appendChild(safeProbe);
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  const vv = window.visualViewport;
+  W = Math.max(320, Math.round(vv ? Math.min(window.innerWidth, vv.width) : window.innerWidth));
+  H = Math.max(240, Math.round(vv ? Math.min(window.innerHeight, vv.height) : window.innerHeight));
+  FW = W; FH = H;
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  const cs = getComputedStyle(safeProbe);
+  SAFE.t = parseFloat(cs.paddingTop) || 0; SAFE.r = parseFloat(cs.paddingRight) || 0;
+  SAFE.b = parseFloat(cs.paddingBottom) || 0; SAFE.l = parseFloat(cs.paddingLeft) || 0;
+}
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 250));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+resize();
+function withSafe(fn) {
+  ctx.save(); ctx.translate(SAFE.l, SAFE.t);
+  W = FW - SAFE.l - SAFE.r; H = FH - SAFE.t - SAFE.b; safeOn = true;
+  try { fn(); } finally { safeOn = false; W = FW; H = FH; ctx.restore(); }
+}
+
+const STREAMS = (() => {
+  const out = [];
+  for (const c of [0.16, 0.42, 0.78, 1.25, 1.85]) {
+    const pts = []; let y0 = 0;
+    for (let x = 3.4; x >= -5.5; x -= 0.12) {
+      let lo = 0.0001, hi = c + 3;
+      for (let k = 0; k < 32; k++) { const m = (lo + hi) / 2; if (m - m / (x * x + m * m) - c > 0) hi = m; else lo = m; }
+      let y = (lo + hi) / 2;
+      if (x >= 0) y0 = y; else y = lerp(y, y0, clamp(-x / 2, 0, 1) * 0.75);
+      pts.push(x, y);
+    }
+    out.push(pts);
+  }
+  return out;
+})();
+const STARS = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random() * 0.65, s: rand(0.6, 2.2), tw: rand(0, TAU) }));
+const LINES = Array.from({ length: 60 }, () => ({ x: rand(-1.5, 1.5), y: rand(-1, 1), len: rand(0.08, 0.35), w: rand(1, 3.2), sp: rand(0.6, 1.5) }));
+const SKY_HUE = 250;
+
+// ---------------- 카메라 ----------------
+const View = {
+  cam: { x: 0, y: 0, zoom: 1, lead: 300, rot: 0 }, time: 0, bgOff: [0, 0, 0, 0, 0], bgRefY: 0, lastCamX: 0, lineAng: 0, focus: null,
+  baseZoom() { return Math.min(H / 820, W / 1350); },
+  eff() { return this.cam.zoom * (1 + FX.zoomKick); },
+  bounds(margin = 60) {
+    const z = this.eff(), hw = (W / 2) / z, hh = (H / 2) / z, cam = this.cam;
+    const c = Math.abs(Math.cos(cam.rot)), s = Math.abs(Math.sin(cam.rot));
+    const ew = hw * c + hh * s, eh = hw * s + hh * c;
+    return { l: cam.x - ew - margin, r: cam.x + ew + margin, t: cam.y - eh - margin, b: cam.y + eh + margin };
+  },
+  visible(x, y, m = 120) { const b = this.bounds(m); return x > b.l && x < b.r && y > b.t && y < b.b; },
+  toScreen(x, y) {
+    const z = this.eff(), cam = this.cam, dx = (x - cam.x) * z, dy = (y - cam.y) * z;
+    const c = Math.cos(cam.rot), s = Math.sin(cam.rot);
+    const ox = safeOn ? SAFE.l : 0, oy = safeOn ? SAFE.t : 0;
+    return { x: FW / 2 + dx * c - dy * s - ox, y: FH / 2 + dx * s + dy * c - oy };
+  },
+  reset(r) {
+    this.cam.x = r.x + 300; this.cam.y = r.y; this.cam.zoom = this.baseZoom(); this.cam.lead = 300; this.cam.rot = 0;
+    this.lastCamX = this.cam.x; this.bgRefY = this.cam.y;
+  },
+  update(dt, race) {
+    const p = race.player;
+    const f = p.alive || race.overT < 1.2 ? p : (race.ranked && race.ranked[0]) || p;
+    this.focus = f;
+    const cam = this.cam, sp = f.speed;
+    let zt = this.baseZoom() * lerp(1.1, 0.66, clamp((sp - 250) / 3000, 0, 1));
+    // 가까운 경쟁자가 화면 밖에 걸리면 조금 줌아웃 (최대 22%)
+    let need = 0;
+    for (const o of race.racers) {
+      if (!o.alive || o === f) continue;
+      const dx = o.x - f.x;
+      if (dx > -1100 && dx < 1500) need = Math.max(need, Math.abs(dx - cam.lead * 0.5) + 160);
+    }
+    if (need > 0) zt = Math.max(zt * 0.78, Math.min(zt, (W / 2) / need));
+    cam.zoom += (zt - cam.zoom) * Math.min(1, dt * 2.2);
+    const z = cam.zoom;
+    const leadT = clamp(f.vx * 0.3, -150, 700) * (f.alive ? 1 : 0) + (W / z) * 0.06;
+    cam.lead += (leadT - cam.lead) * Math.min(1, dt * 2.5);
+    cam.x = f.x + cam.lead;
+    const ty = f.y - (H / z) * 0.06 + clamp(f.vy * 0.14, -200, 260);
+    cam.y += (ty - cam.y) * Math.min(1, dt * 5);
+    const lim = (H / z) * 0.34;
+    if (f.y - cam.y > lim) cam.y = f.y - lim;
+    if (cam.y - f.y > lim) cam.y = f.y + lim;
+    const rt = clamp(Math.atan2(f.vy, Math.max(200, f.vx)) * 0.1, -0.09, 0.09);
+    cam.rot += (rt - cam.rot) * Math.min(1, dt * 3);
+    this.bgRefY += (cam.y - this.bgRefY) * Math.min(1, dt * 0.6);
+    const dx = cam.x - this.lastCamX; this.lastCamX = cam.x;
+    const fs = [0.05, 0.12, 0.25, 0.42, 0.7];
+    for (let i = 0; i < 5; i++) this.bgOff[i] += dx * z * fs[i];
+    const ta = Math.atan2(f.vy, Math.max(f.vx, 50));
+    this.lineAng += (ta - this.lineAng) * Math.min(1, dt * 6);
+    const sn = clamp((sp - 500) / 2500, 0, 1.4) + FX.boostVis * 0.6;
+    for (const l of LINES) { l.x -= dt * (0.4 + sn * 4.2) * l.sp; if (l.x < -1.6) { l.x = 1.5 + rand(0, 0.4); l.y = rand(-1, 1); l.len = rand(0.08, 0.35); } }
+  },
+};
+
+// ---------------- 배경 ----------------
+function drawSky(hue) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, `hsl(${hue},70%,80%)`);
+  g.addColorStop(0.55, `hsl(${(hue + 30) % 360},80%,86%)`);
+  g.addColorStop(1, `hsl(${(hue + 60) % 360},90%,90%)`);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#fff';
+  for (const s of STARS) {
+    const x = ((s.x * W - View.bgOff[0] * 0.3) % W + W) % W;
+    ctx.globalAlpha = 0.3 + 0.6 * Math.abs(Math.sin(View.time * 2 + s.tw));
+    ctx.fillRect(x, s.y * H, s.s + 0.6, s.s + 0.6);
+  }
+  ctx.globalAlpha = 1;
+  const sr = Math.min(W, H) * 0.2, sx = W * 0.72, sy = H * 0.38 - (View.cam.y - View.bgRefY) * 0.02;
+  const sg = ctx.createLinearGradient(0, sy - sr, 0, sy + sr);
+  sg.addColorStop(0, '#fff6a8'); sg.addColorStop(0.5, '#ffb38a'); sg.addColorStop(1, `hsl(${(hue + 320) % 360},90%,76%)`);
+  ctx.save(); ctx.beginPath(); ctx.rect(sx - sr, sy - sr, sr * 2, sr);
+  for (let yy = sy; yy < sy + sr; yy += 22) { const hg = 22 - ((yy - sy) / sr) * 14; ctx.rect(sx - sr, yy + (22 - hg), sr * 2, hg); }
+  ctx.clip(); ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(sx, sy, sr, 0, TAU); ctx.fill(); ctx.restore();
+}
+function ridge(x, seed) { return Math.sin(x * 0.0021 + seed) * 0.5 + Math.sin(x * 0.0053 + seed * 2.3) * 0.3 + Math.sin(x * 0.013 + seed * 4.1) * 0.2; }
+function drawParallax(hue) {
+  const vOff = (View.cam.y - View.bgRefY) * View.eff();
+  const layers = [{ i: 0, base: 0.58, amp: 0.2, seed: 1.3, l: 82, hs: 20 }, { i: 1, base: 0.67, amp: 0.16, seed: 4.1, l: 76, hs: 70 }, { i: 2, base: 0.77, amp: 0.12, seed: 7.7, l: 70, hs: 130 }];
+  for (const L of layers) {
+    const f = [0.05, 0.12, 0.25][L.i], yo = -vOff * f * 0.7;
+    ctx.beginPath(); ctx.moveTo(0, H);
+    for (let sx = 0; sx <= W + 24; sx += 24) ctx.lineTo(sx, H * L.base + ridge(sx + View.bgOff[L.i], L.seed) * H * L.amp + yo);
+    ctx.lineTo(W, H); ctx.closePath();
+    ctx.fillStyle = `hsl(${(hue + L.hs * 0.3) % 360},55%,${L.l}%)`; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2; ctx.stroke();
+  }
+}
+
+// ---------------- 트랙 ----------------
+function drawTerrain(T, vb, hue) {
+  const ys = T.ys, lo = T.offset;
+  const i0 = Math.max(lo, Math.floor(vb.l / STEP) - 1), i1 = Math.min(lo + ys.length - 1, Math.ceil(vb.r / STEP) + 1);
+  if (i1 <= i0) return;
+  const surf = new Path2D();
+  let minY = 1e9, maxY = -1e9;
+  surf.moveTo(i0 * STEP, ys[i0 - lo]);
+  for (let i = i0 + 1; i <= i1; i++) { const y = ys[i - lo]; surf.lineTo(i * STEP, y); if (y < minY) minY = y; if (y > maxY) maxY = y; }
+  const bottom = Math.max(vb.b, maxY) + 600;
+  const gh = (hue + 275) % 360;
+  const fill = new Path2D(surf);
+  fill.lineTo(i1 * STEP, bottom); fill.lineTo(i0 * STEP, bottom); fill.closePath();
+  const gr = ctx.createLinearGradient(vb.l, 0, vb.r, 0);
+  for (let k = 0; k <= 6; k++) { const x = vb.l + (vb.r - vb.l) * k / 6; gr.addColorStop(k / 6, `hsl(${(gh + Math.sin(x * 0.0015) * 20 + 360) % 360},55%,${72 + Math.sin(x * 0.0021) * 4}%)`); }
+  ctx.fillStyle = gr; ctx.fill(fill);
+  ctx.save(); ctx.clip(fill);
+  ctx.fillStyle = 'rgba(255,255,255,0.2)';
+  const sw = 180, k0 = Math.floor((vb.l - 600) / sw), k1 = Math.ceil(vb.r / sw);
+  ctx.beginPath();
+  for (let k = k0; k <= k1; k += 2) { const x = k * sw; ctx.moveTo(x, minY - 60); ctx.lineTo(x + 80, minY - 60); ctx.lineTo(x + 80 - 600, bottom); ctx.lineTo(x - 600, bottom); ctx.closePath(); }
+  ctx.fill();
+  ctx.lineJoin = 'round';
+  ctx.translate(0, 34); ctx.strokeStyle = `hsla(${gh},70%,90%,0.6)`; ctx.lineWidth = 20; ctx.stroke(surf);
+  ctx.translate(0, 44); ctx.strokeStyle = `hsla(${gh},45%,55%,0.3)`; ctx.lineWidth = 12; ctx.stroke(surf);
+  ctx.restore();
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = `hsla(${gh},80%,70%,0.25)`; ctx.lineWidth = 30; ctx.stroke(surf);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.strokeStyle = `hsl(${gh},60%,48%)`; ctx.lineWidth = 9; ctx.stroke(surf);
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(surf);
+  const ps = 240, p0 = Math.floor(vb.l / ps), p1 = Math.ceil(vb.r / ps);
+  for (let k = p0; k <= p1; k++) {
+    const x = k * ps;
+    if (Math.abs(T.slopeAt(x)) > 1.5) continue;
+    const y = T.heightAt(x), c = k % 2 ? '#ffffff' : '#ffd84a';
+    ctx.strokeStyle = c; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x, y - 2); ctx.lineTo(x, y - 40); ctx.stroke();
+    ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y - 44, 7, 0, TAU); ctx.fill();
+  }
+}
+function drawPads(world, vb, playerId) {
+  const T = world.terrain;
+  for (const pd of world.pads) {
+    if (pd.x2 < vb.l || pd.x1 > vb.r) continue;
+    const col = pd.type === 'speed' ? '#2bf0ff' : '#ff2bd6';
+    const a = pd.used.has(playerId) ? 0.4 : 1;
+    ctx.save(); ctx.globalAlpha = a; ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let x = pd.x1; x <= pd.x2; x += STEP) { const y = T.heightAt(x) - 4; x === pd.x1 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+    ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = col; ctx.globalAlpha = a * 0.35; ctx.lineWidth = 40; ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = a; ctx.lineWidth = 14; ctx.stroke();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = 6;
+    const shift = (View.time * (pd.type === 'speed' ? 260 : 120)) % 40;
+    for (let x = pd.x1 + shift; x < pd.x2; x += 40) {
+      const y = T.heightAt(x), ang = Math.atan(T.slopeAt(x));
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.beginPath();
+      if (pd.type === 'speed') { ctx.moveTo(-8, -30); ctx.lineTo(6, -20); ctx.lineTo(-8, -10); }
+      else { ctx.moveTo(-10, -14); ctx.lineTo(0, -28); ctx.lineTo(10, -14); }
+      ctx.stroke(); ctx.restore();
+    }
+    const cx = (pd.x1 + pd.x2) / 2, cy = T.heightAt(cx) - 70 + Math.sin(View.time * 6) * 6;
+    ctx.font = `26px ${F_NUM}`; ctx.textAlign = 'center'; ctx.lineWidth = 6; ctx.strokeStyle = '#1a0630';
+    const label = pd.type === 'speed' ? 'BOOST' : 'JUMP';
+    ctx.strokeText(label, cx, cy); ctx.fillStyle = col; ctx.fillText(label, cx, cy);
+    ctx.restore();
+  }
+}
+function drawSigns(world, vb) {
+  const T = world.terrain;
+  for (const s of world.signs) {
+    if (s.x < vb.l - 100 || s.x > vb.r + 100) continue;
+    const y = T.heightAt(s.x);
+    ctx.save();
+    ctx.strokeStyle = '#1a0630'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(s.x, y); ctx.lineTo(s.x, y - 120); ctx.stroke();
+    ctx.fillStyle = '#1a0630'; ctx.fillRect(s.x - 56, y - 170, 112, 52);
+    ctx.fillStyle = '#ffd84a'; ctx.fillRect(s.x - 50, y - 164, 100, 40);
+    ctx.font = `28px ${F_NUM}`; ctx.textAlign = 'center'; ctx.fillStyle = '#1a0630'; ctx.fillText(s.text, s.x, y - 133);
+    ctx.restore();
+  }
+}
+// 결승선 게이트: 체커 기둥 + 현수막 + 지면 체커
+function drawFinish(world, vb, race) {
+  const T = world.terrain;
+  for (const f of world.finishes) {
+    if (f.x < vb.l - 400 || f.x > vb.r + 400) continue;
+    const y = T.heightAt(f.x), Hh = 520, a = f.resolved ? 0.45 : 1;
+    ctx.save(); ctx.globalAlpha = a;
+    // 지면 체커 띠
+    const sq = 22;
+    for (let i = -3; i < 3; i++) for (let j = 0; j < 2; j++) {
+      ctx.fillStyle = (i + j) % 2 ? '#111' : '#fff';
+      const x = f.x + i * sq; ctx.fillRect(x, T.heightAt(x) - 6 + j * sq - 4, sq, sq);
+    }
+    // 빛 기둥
+    const lg = ctx.createLinearGradient(f.x - 60, 0, f.x + 60, 0);
+    lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.5, f.resolved ? 'rgba(255,255,255,0.18)' : 'rgba(255,240,140,0.45)'); lg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = lg; ctx.fillRect(f.x - 60, y - Hh, 120, Hh);
+    // 기둥
+    for (let k = 0; k < Hh; k += 26) { ctx.fillStyle = (k / 26) % 2 ? '#111' : '#fff'; ctx.fillRect(f.x - 9, y - k - 26, 18, 26); }
+    ctx.strokeStyle = '#1a0630'; ctx.lineWidth = 4; ctx.strokeRect(f.x - 9, y - Hh, 18, Hh);
+    // 현수막
+    const bw = 300, bh = 70, by = y - Hh - bh;
+    ctx.fillStyle = '#1a0630'; ctx.fillRect(f.x - bw / 2 - 6, by - 6, bw + 12, bh + 12);
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 2; j++) { ctx.fillStyle = (i + j) % 2 ? '#111' : '#fff'; ctx.fillRect(f.x - bw / 2 + i * bw / 12, by + j * 12, bw / 12, 12); }
+    ctx.fillStyle = '#ff2bd6'; ctx.fillRect(f.x - bw / 2, by + 24, bw, bh - 24);
+    ctx.font = `30px ${F_NUM}`; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
+    ctx.fillText(f.resolved ? 'ROUND ' + (f.idx + 1) + ' ✔' : 'FINISH · R' + (f.idx + 1), f.x, by + 60);
+    // 통과 순서 표시
+    if (f.order.length && !f.resolved) {
+      ctx.font = `22px ${F_NUM}`;
+      f.order.slice(0, 6).forEach((o, i) => {
+        const ox = f.x - bw / 2 + 24 + i * 50, oy = by - 26;
+        ctx.fillStyle = `hsl(${o.hue},85%,50%)`; ctx.beginPath(); ctx.arc(ox, oy, 16, 0, TAU); ctx.fill();
+        ctx.strokeStyle = o.isPlayer ? '#fff' : '#1a0630'; ctx.lineWidth = o.isPlayer ? 5 : 3; ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.fillText(String(i + 1), ox, oy + 8);
+      });
+    }
+    ctx.restore();
+  }
+}
+
+// ---------------- 구체 ----------------
+const coreSpk = sp => clamp((sp - 300) / 3200, 0, 1);
+function racerCracks(r) {
+  if (r._cracks) return r._cracks;
+  const rng = mulberry32(r.id * 7919);
+  const sets = [];
+  for (let s = 0; s < 6; s++) {
+    const a = rng() * TAU, pts = [[Math.cos(a) * R * 0.95, Math.sin(a) * R * 0.95]];
+    let x = pts[0][0], y = pts[0][1], ang = a + Math.PI + rng.range(-0.5, 0.5);
+    for (let k = 0; k < 4; k++) { const l = R * rng.range(0.22, 0.38); ang += rng.range(-0.7, 0.7); x += Math.cos(ang) * l; y += Math.sin(ang) * l; pts.push([x, y]); }
+    sets.push(pts);
+  }
+  return (r._cracks = sets);
+}
+function racerVisual(r) {
+  // 탈선: 트랙 바깥(뒤쪽 레인)으로 튕겨 나간 것처럼 작고 흐리게, 복귀하며 원래대로
+  let alpha = 1, scale = 1, lift = 0;
+  if (r.state === 'derail') { const k = 1 - r.derailT / Math.max(0.01, CFG.derailT); scale = 0.78; alpha = 0.55; lift = -Math.sin(Math.min(1, k) * Math.PI) * 26 - 10; }
+  else if (r.state === 'recover') { const k = 1 - r.recoverT / 0.7; scale = lerp(0.78, 1, k); alpha = lerp(0.55, 1, k); lift = -10 * (1 - k); }
+  else if (r.state === 'out') { alpha = clamp(1 - r.outT / 1.4, 0, 1); scale = 1 + r.outT * 0.4; }
+  if (r.ghostT > 0) alpha *= 0.5 + 0.12 * Math.sin(View.time * 20);
+  else if (r.invT > 0 && r.state === 'race') alpha *= Math.sin(View.time * 28) > 0 ? 0.95 : 0.45;
+  return { alpha, scale, lift };
+}
+function ballPath(r, sc, lift, T) {
+  const n = r.jelly.n, pts = new Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    const rr = R * sc * (1 + (r.jelly.r[i] - 1) * 0.5);
+    const x = r.x + r.jelly.cs[i] * rr;
+    let y = r.y + lift + r.jelly.sn[i] * rr;
+    if (r.grounded && r.state === 'race') { const gh = T.heightAt(x) - 1; if (y > gh) y = gh; }
+    pts[i * 2] = x; pts[i * 2 + 1] = y;
+  }
+  const path = new Path2D();
+  path.moveTo((pts[(n - 1) * 2] + pts[0]) / 2, (pts[(n - 1) * 2 + 1] + pts[1]) / 2);
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; path.quadraticCurveTo(pts[i * 2], pts[i * 2 + 1], (pts[i * 2] + pts[j * 2]) / 2, (pts[i * 2 + 1] + pts[j * 2 + 1]) / 2); }
+  return path;
+}
+function drawTrail(r) {
+  const t = r.trail, n = t.length / 2;
+  if (n < 2 || r.state === 'out') return;
+  const sp = r.speed, spk = coreSpk(sp);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  const a = clamp((sp - 200) / 1400, 0.15, 1) * (r.isPlayer ? 1 : 0.6) * (r.state === 'race' ? 1 : 0.4);
+  const wMul = r.isPlayer ? 1 : 0.7;
+  for (let i = 1; i < n; i++) {
+    const k = i / n;
+    ctx.strokeStyle = `hsla(${(r.hue + 360 + k * 30) % 360},100%,65%,${Math.min(1, k * (0.5 + 0.4 * spk) * a)})`;
+    ctx.lineWidth = R * (1.8 + 1.4 * spk) * k * wMul;
+    ctx.beginPath(); ctx.moveTo(t[(i - 1) * 2], t[(i - 1) * 2 + 1]); ctx.lineTo(t[i * 2], t[i * 2 + 1]); ctx.stroke();
+    if (spk > 0.3 && r.isPlayer) { ctx.strokeStyle = `rgba(255,255,255,${k * 0.8 * (spk - 0.3) / 0.7})`; ctx.lineWidth = R * 0.6 * k * spk; ctx.stroke(); }
+  }
+  // ⚡ 강화 상태: 불꽃 잔상
+  if (r.boostT > 0) {
+    const cols = ['rgba(255,180,40,0.35)', 'rgba(255,90,40,0.28)', 'rgba(255,230,120,0.22)'];
+    [4, 8, 13].forEach((j, idx) => { if (j >= n) return; const i = n - 1 - j; ctx.fillStyle = cols[idx]; ctx.beginPath(); ctx.arc(t[i * 2], t[i * 2 + 1], R * (1 - idx * 0.15), 0, TAU); ctx.fill(); });
+  }
+  ctx.restore();
+}
+function drawWind(r) {
+  const sp = r.speed, a = clamp((sp - 600) / 1500, 0, 1);
+  if (a <= 0.01) return;
+  ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(Math.atan2(r.vy, r.vx));
+  const S = R * 1.15;
+  ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.setLineDash([24, 30]);
+  ctx.lineDashOffset = -((View.time * sp * 0.4) % 54);
+  STREAMS.forEach((pts, i) => {
+    ctx.strokeStyle = `rgba(220,245,255,${a * (0.55 - i * 0.09)})`; ctx.lineWidth = 2.8 - i * 0.35;
+    for (const sg of [1, -1]) { ctx.beginPath(); for (let k = 0; k < pts.length; k += 2) { const x = pts[k] * S, y = pts[k + 1] * S * sg; k === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); } ctx.stroke(); }
+  });
+  ctx.setLineDash([]); ctx.restore();
+}
+function drawRacer(r, race, focus) {
+  const T = race.world.terrain, vis = racerVisual(r);
+  if (vis.alpha <= 0.01) return;
+  const sp = r.speed, spk = coreSpk(sp), sp2 = spk * spk;
+  const path = ballPath(r, vis.scale, vis.lift, T);
+  const cx = r.x, cy = r.y + vis.lift, rr = R * vis.scale;
+  const hue = r.hue, p = race.player;
+  ctx.save();
+  ctx.globalAlpha = vis.alpha;
+  // 플레이어 바닥 표식 (겹쳐도 내 위치를 놓치지 않게)
+  if (r.isPlayer && r.alive) {
+    const gy = T.heightAt(r.x);
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.beginPath(); ctx.ellipse(r.x, gy - 2, R * 1.5, 7, Math.atan(T.slopeAt(r.x)), 0, TAU); ctx.fill();
+  }
+  // 오라
+  ctx.globalCompositeOperation = 'lighter';
+  const ar = rr * (1.9 + spk * (r.isPlayer ? 1.6 : 0.9) + (r.boostT > 0 ? 0.6 : 0));
+  const ag = ctx.createRadialGradient(cx, cy, rr * 0.6, cx, cy, ar);
+  const auraHue = r.boostT > 0 ? 30 : hue;
+  ag.addColorStop(0, `hsla(${auraHue},100%,60%,${(r.boostT > 0 ? 0.6 : 0.28) + 0.3 * sp2})`); ag.addColorStop(1, `hsla(${auraHue},100%,60%,0)`);
+  ctx.fillStyle = ag; ctx.beginPath(); ctx.arc(cx, cy, ar, 0, TAU); ctx.fill();
+  if (r.boostT > 0) {
+    ctx.strokeStyle = `rgba(255,170,40,${0.7 + 0.3 * Math.sin(View.time * 18)})`; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(cx, cy, rr * 1.38, 0, TAU); ctx.stroke();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  // 몸통 (셀 셰이딩)
+  const flash = r.hitFlash;
+  ctx.fillStyle = flash > 0 ? `hsl(${hue},40%,${34 + 50 * flash}%)` : `hsl(${hue},85%,34%)`; ctx.fill(path);
+  ctx.save(); ctx.clip(path);
+  ctx.fillStyle = `hsl(${hue},95%,58%)`; ctx.beginPath(); ctx.arc(cx - rr * 0.12, cy - rr * 0.12, rr * 0.92, 0, TAU); ctx.fill();
+  const ringPh = r.rot * 0.8 + View.time * (1 + sp2 * 22);
+  ctx.strokeStyle = `hsl(${hue},100%,88%)`; ctx.lineWidth = rr * 0.13;
+  ctx.beginPath(); ctx.ellipse(cx, cy, rr * 0.78, rr * 0.78 * Math.max(0.08, Math.abs(Math.cos(ringPh))), r.rot * 0.25 + 0.5, 0, TAU); ctx.stroke();
+  const core = rr * (0.26 + 0.26 * spk);
+  ctx.fillStyle = `hsl(${hue},100%,${78 + 12 * spk}%)`; ctx.beginPath(); ctx.arc(cx, cy, core, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, cy, core * (0.55 + 0.25 * spk), 0, TAU); ctx.fill();
+  // 내구도 손상: 잃은 내구도만큼 균열
+  const dmg = r.state === 'out' ? r.maxDur : r.maxDur - r.dur;
+  if (dmg > 0) {
+    const sets = racerCracks(r), nset = Math.min(sets.length, Math.round(dmg * 6 / Math.max(1, r.maxDur)));
+    ctx.translate(cx, cy); ctx.rotate(r.rot * 0.3); ctx.scale(vis.scale, vis.scale);
+    ctx.strokeStyle = 'rgba(20,0,30,0.85)'; ctx.lineWidth = 3.2; ctx.lineJoin = 'round';
+    for (let s = 0; s < nset; s++) { const pts = sets[s]; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.2;
+    for (let s = 0; s < nset; s++) { const pts = sets[s]; ctx.beginPath(); ctx.moveTo(pts[0][0] + 1.5, pts[0][1] + 1.5); for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0] + 1.5, pts[k][1] + 1.5); ctx.stroke(); }
+  }
+  ctx.restore();
+  // 하이라이트 + 외곽선
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.beginPath(); ctx.ellipse(cx - rr * 0.42, cy - rr * 0.5, rr * 0.2, rr * 0.11, -0.6, 0, TAU); ctx.fill();
+  ctx.lineJoin = 'round';
+  if (r.isPlayer) { ctx.lineWidth = 9; ctx.strokeStyle = '#ffffff'; ctx.stroke(path); ctx.lineWidth = 3.5; ctx.strokeStyle = '#1a0630'; ctx.stroke(path); }
+  else { ctx.lineWidth = 4; ctx.strokeStyle = `hsl(${hue},80%,18%)`; ctx.stroke(path); }
+  // 무적/보호 실드
+  if ((r.invT > 0 || r.ghostT > 0) && r.alive) {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = r.ghostT > 0 ? 'rgba(255,255,255,0.5)' : 'rgba(127,240,255,0.75)'; ctx.lineWidth = r.ghostT > 0 ? 2 : 4;
+    ctx.setLineDash(r.ghostT > 0 ? [6, 8] : []);
+    ctx.beginPath(); ctx.arc(cx, cy, rr + 12 + Math.sin(View.time * 8) * 2, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.restore();
+  r.hitFlash = Math.max(0, r.hitFlash - 0.05); r.winFlash = Math.max(0, r.winFlash - 0.04);
+}
+// 이름표 · 내구도 · 위협/기회 표시 (구체 위)
+function drawTag(r, race, crowd) {
+  if (r.state === 'out') return;
+  const vis = racerVisual(r), p = race.player, y0 = r.y + vis.lift - R * vis.scale;
+  ctx.save(); ctx.textAlign = 'center'; ctx.globalAlpha = Math.max(0.35, vis.alpha);
+  if (r.isPlayer) {
+    const by = y0 - 34 + Math.sin(View.time * 6) * 3;
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1a0630'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(r.x, by + 16); ctx.lineTo(r.x - 13, by); ctx.lineTo(r.x + 13, by); ctx.closePath(); ctx.stroke(); ctx.fill();
+    ctx.font = `26px ${F_NUM}`; ctx.lineWidth = 7; ctx.strokeText('YOU', r.x, by - 6); ctx.fillStyle = '#ff4fb8'; ctx.fillText('YOU', r.x, by - 6);
+    ctx.restore(); return;
+  }
+  const near = Math.abs(r.x - p.x) < 1400;
+  if (crowd && !near) { ctx.restore(); return; }
+  const by = y0 - 16;
+  ctx.font = `19px ${F_NUM}`; ctx.lineWidth = 5; ctx.strokeStyle = '#1a0630';
+  let label = r.name;
+  if (r.role) label = r.role[0] + '·' + label;
+  ctx.strokeText(label, r.x, by - 12); ctx.fillStyle = `hsl(${r.hue},100%,${r.role ? 75 : 82}%)`; ctx.fillText(label, r.x, by - 12);
+  // 내구도 점
+  for (let i = 0; i < r.maxDur; i++) {
+    const x = r.x + (i - (r.maxDur - 1) / 2) * 12;
+    ctx.fillStyle = i < r.dur ? '#fff' : 'rgba(30,0,40,0.5)'; ctx.strokeStyle = '#1a0630'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, by - 2, 4, 0, TAU); ctx.fill(); ctx.stroke();
+  }
+  // 위협: 뒤에서 나를 부술 수 있는 속도로 접근 중 / 기회: 앞에 있고 내가 부술 수 있음
+  if (p.alive && r.state === 'race' && CFG.crashMode !== 'OFF') {
+    const dx = r.x - p.x;
+    if (dx < 0 && dx > -1500 && !r.shielded && !p.shielded && race.canCrash(r, p)) {
+      ctx.strokeStyle = `rgba(255,40,70,${0.65 + 0.35 * Math.sin(View.time * 20)})`; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(r.x, r.y + vis.lift, R + 18, 0, TAU); ctx.stroke();
+      ctx.font = `24px ${F_NUM}`; ctx.lineWidth = 6; ctx.strokeStyle = '#300'; ctx.strokeText('!', r.x, by - 36); ctx.fillStyle = '#ff3b5c'; ctx.fillText('!', r.x, by - 36);
+    } else if (dx > 0 && dx < 1600 && !r.shielded && !p.shielded && race.canCrash(p, r)) {
+      const s = R + 14 + Math.sin(View.time * 14) * 3;
+      ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = 5;
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        ctx.beginPath(); ctx.moveTo(r.x + sx * s, r.y + vis.lift + sy * (s - 10)); ctx.lineTo(r.x + sx * s, r.y + vis.lift + sy * s); ctx.lineTo(r.x + sx * (s - 10), r.y + vis.lift + sy * s); ctx.stroke();
+      }
+    }
+  }
+  ctx.restore();
+}
+// 착지 타이밍 링 (전시판 그대로, 플레이어만)
+function drawCue(r, T) {
+  const pr = r.pred;
+  if (!pr || !r.airHeld || !r.holding || r.airTime < 0.12 || r.state !== 'race') return;
+  // 링은 실제로 떼는 순간 기준(중력 1배)이어야 하므로 다시 계산
+  const p1 = r.predictLanding(T, 1) || pr;
+  const t = p1.t, pw = CFG.perfectWin;
+  const col = t <= pw ? '#3dff7a' : t <= pw * 2.1 ? '#ffe14a' : 'rgba(255,255,255,0.85)';
+  ctx.save();
+  const gy = T.heightAt(p1.x);
+  ctx.strokeStyle = col; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  const m = 18 + Math.sin(View.time * 18) * 4;
+  ctx.beginPath(); ctx.moveTo(p1.x - m, gy - m); ctx.lineTo(p1.x + m, gy + m); ctx.moveTo(p1.x + m, gy - m); ctx.lineTo(p1.x - m, gy + m); ctx.stroke();
+  ctx.setLineDash([10, 10]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+  ctx.beginPath(); ctx.arc(r.x, r.y, R * 1.35, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  const lw = t <= pw ? 9 : 5;
+  ctx.beginPath(); ctx.arc(r.x, r.y, R * 1.35 + Math.min(t, 1.4) * 170, 0, TAU);
+  ctx.lineWidth = lw + 5; ctx.strokeStyle = 'rgba(20,0,40,0.75)'; ctx.stroke();
+  ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke();
+  if (r.airTime + t >= BIG_AIR && t > pw && Math.sin(View.time * 20) > 0) {
+    ctx.font = `24px ${F_NUM}`; ctx.textAlign = 'center'; ctx.lineWidth = 7; ctx.strokeStyle = '#300';
+    ctx.strokeText('⚠ BIG AIR', p1.x, gy - 46); ctx.fillStyle = '#ff9a3d'; ctx.fillText('⚠ BIG AIR', p1.x, gy - 46);
+  }
+  if (t <= pw) {
+    ctx.font = `40px ${F_NUM}`; ctx.textAlign = 'center'; ctx.lineWidth = 8; ctx.strokeStyle = '#06260f';
+    ctx.strokeText('NOW!', r.x, r.y - R * 3.6); ctx.fillStyle = '#3dff7a'; ctx.fillText('NOW!', r.x, r.y - R * 3.6);
+  }
+  ctx.restore();
+}
+function drawDebugWorld(race) {
+  ctx.save(); ctx.lineWidth = 2; ctx.font = `14px monospace`; ctx.textAlign = 'center';
+  for (const r of race.racers) {
+    if (!r.alive) continue;
+    ctx.strokeStyle = r.shielded ? 'rgba(0,200,255,0.8)' : 'rgba(255,0,0,0.8)';
+    ctx.beginPath(); ctx.arc(r.x, r.y, R, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(r.x0, r.y0); ctx.lineTo(r.x, r.y); ctx.stroke();
+    ctx.fillStyle = '#000';
+    ctx.fillText(`${Math.round(r.vx * KMH)} ${r.state[0]}${r.brain ? ' ' + r.brain.mode + ' ' + r.brain.persona.slice(0, 3) : ''} t${r.thrustMul.toFixed(2)}`, r.x, r.y + R + 18);
+  }
+  ctx.restore();
+}
+
+// ---------------- 화면 효과 ----------------
+function drawSpeedLines(sp) {
+  const s = clamp((sp - 700) / 2200, 0, 1) + FX.boostVis * 0.5;
+  if (s <= 0.02) return;
+  const D = Math.hypot(W, H) / 2;
+  ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(View.lineAng); ctx.globalCompositeOperation = 'lighter';
+  for (const l of LINES) {
+    if (Math.abs(l.y) < 0.2) continue;
+    ctx.fillStyle = `rgba(255,255,255,${Math.min(0.75, s * (0.25 + Math.abs(l.y) * 0.6)) * 0.85})`;
+    ctx.fillRect(l.x * D, l.y * D, l.len * D * (0.6 + s * 1.4), l.w);
+  }
+  ctx.restore();
+}
+function drawOverlays(sp, danger) {
+  const v = clamp((sp - 800) / 2600, 0, 1);
+  const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * (0.45 - v * 0.15), W / 2, H / 2, Math.hypot(W, H) * 0.6);
+  let edge = `rgba(70,20,110,${0.12 + v * 0.28})`;
+  if (danger) edge = `rgba(255,20,50,${0.3 + 0.2 * Math.sin(View.time * 12)})`;
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, edge);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (FX.flashA > 0) { ctx.globalAlpha = FX.flashA; ctx.fillStyle = FX.flashCol; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+}
+
+function renderWorld(race) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const f = View.focus || race.player, sp = f.speed;
+  const hue = (SKY_HUE + Math.sin(View.time * 0.05 + f.x * 0.00001) * 20 + 360) % 360;
+  drawSky(hue); drawParallax(hue);
+  const z = View.eff(), sh = FX.shake;
+  ctx.save();
+  ctx.translate(W / 2 + (Math.random() - 0.5) * sh, H / 2 + (Math.random() - 0.5) * sh);
+  ctx.rotate(View.cam.rot); ctx.scale(z, z); ctx.translate(-View.cam.x, -View.cam.y);
+  const vb = View.bounds();
+  const W0 = race.world;
+  drawTerrain(W0.terrain, vb, hue);
+  drawPads(W0, vb, race.player.id);
+  drawSigns(W0, vb);
+  drawFinish(W0, vb, race);
+  // 그리기 순서: 탈선(뒤 레인) → 다른 레이서 → 플레이어 (어떤 상황에서도 맨 위)
+  const vis = race.racers.filter(r => r.x > vb.l - 200 && r.x < vb.r + 200);
+  const crowd = vis.length > 7;
+  vis.sort((a, b) => (a.isPlayer - b.isPlayer) || ((b.state === 'derail') - (a.state === 'derail')));
+  for (const r of vis) drawTrail(r);
+  drawWaves();
+  for (const r of vis) { if (r.isPlayer && r.state === 'race') drawWind(r); drawRacer(r, race, f); }
+  drawParticles();
+  for (const r of vis) drawTag(r, race, crowd);
+  if (race.player.alive) drawCue(race.player, W0.terrain);
+  drawCallouts();
+  if (CFG.debug) drawDebugWorld(race);
+  ctx.restore();
+  drawSpeedLines(sp);
+  drawOverlays(sp, HUD.threat && HUD.threat.close);
+}
+LAB.View = View;
