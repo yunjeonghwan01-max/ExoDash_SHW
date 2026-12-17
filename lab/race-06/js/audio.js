@@ -14,7 +14,7 @@ const Sfx = (() => {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    ctx = new AC();
+    ctx = new AC(); load();
     master = ctx.createGain(); master.gain.value = muted ? 0 : VOL; master.connect(ctx.destination);
     out = ctx.createDynamicsCompressor(); out.connect(master);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -54,6 +54,17 @@ const Sfx = (() => {
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random()); s.stop(t + dur + 0.05);
   }
+  // 녹음 효과음 (samples.js). 재생했으면 true, 없거나 · 아직 못 읽었거나 · OFF면 false → 아래 합성음을 쓴다
+  const bufs = {};
+  function load() {
+    for (const [n, [b64]] of Object.entries(typeof SAMPLES === 'undefined' ? {} : SAMPLES)) ctx.decodeAudioData(Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer).then(b => { bufs[n] = b; }).catch(() => {});
+  }
+  function play(n, v = 1, rate = 1) {
+    if (!ctx || !CFG.sfxRec || !bufs[n]) return false;
+    if (v < 0.01) return true;
+    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = bufs[n]; s.playbackRate.value = rate; g.gain.value = SAMPLES[n][2] * v;
+    s.connect(g); g.connect(out); s.start(0, SAMPLES[n][1]); return true;
+  }
   return {
     init,
     get ready() { return !!ctx; },
@@ -62,6 +73,7 @@ const Sfx = (() => {
     wind(s) { if (!ctx) return; const t = ctx.currentTime; windF.frequency.setTargetAtTime(220 + s * 2400, t, 0.08); windG.gain.setTargetAtTime(Math.min(0.3, s * s * 0.24), t, 0.08); },
     silenceWind() { if (ctx) windG.gain.setTargetAtTime(0, ctx.currentTime, 0.1); },
     perfect(streak, v = 1) {
+      if (play('perfect', v, Math.pow(2, Math.min(streak, 9) / 12))) return;
       const base = 523 * Math.pow(2, Math.min(streak, 9) / 12);
       [0, 4, 7, 12, 16].forEach((s, i) => tone(base * Math.pow(2, s / 12), 0.3, 'triangle', 0.13 * v, null, i * 0.045));
       noise(0.45, 0.22 * v, 2500, 'highpass'); tone(70, 0.3, 'sine', 0.35 * v, 40);
@@ -69,13 +81,18 @@ const Sfx = (() => {
     great(v = 1) { [0, 7].forEach((s, i) => tone(660 * Math.pow(2, s / 12), 0.18, 'triangle', 0.1 * v, null, i * 0.05)); },
     land(a, v = 1) { noise(0.14, Math.min(0.35, a) * v, 280); tone(95, 0.16, 'sine', Math.min(0.3, a) * v, 45); },
     wobble(v = 1) { tone(180, 0.25, 'square', 0.08 * v, 90); noise(0.25, 0.2 * v, 400, 'lowpass', 120); },
-    jump(v = 1) { tone(260, 0.16, 'square', 0.07 * v, 620); noise(0.1, 0.12 * v, 1800, 'highpass'); },
+    jump(v = 1) { if (play('jump', v)) return; tone(260, 0.16, 'square', 0.07 * v, 620); noise(0.1, 0.12 * v, 1800, 'highpass'); },
     pad(type, v = 1) {
+      if (type === 'speed' && play('boost', v)) return;
       if (type === 'jump') tone(200, 0.35, 'square', 0.1 * v, 1200);
       else { noise(0.4, 0.3 * v, 500, 'bandpass', 4000); tone(300, 0.3, 'sawtooth', 0.08 * v, 1200); }
     },
     // CRASH: 묵직한 충돌 + 유리 파쇄
     crash(v = 1) {
+      if (play('crash', v)) {     // 녹음은 저음 위주 → 휴대폰 스피커에서도 들리게 '딱' 소리와 유리 파편을 겹친다
+        noise(0.05, 0.4 * v, 5000, 'highpass'); noise(0.25, 0.3 * v, 2600, 'lowpass', 300); noise(0.35, 0.2 * v, 7000, 'highpass', 2500, 0.03);
+        [0, 5, 10].forEach((s, i) => tone(2093 * Math.pow(2, s / 12), 0.08, 'triangle', 0.05 * v, null, 0.04 + i * 0.025)); return;
+      }
       tone(95, 0.22, 'sine', 0.6 * v, 30); noise(0.05, 0.5 * v, 5000, 'highpass');  // 맨 앞의 '딱' + 저음 펀치
       tone(50, 0.5, 'sine', 0.55 * v, 26); noise(0.45, 0.6 * v, 3000, 'lowpass', 90);
       tone(160, 0.3, 'sawtooth', 0.18 * v, 40); tone(1700, 0.09, 'square', 0.06 * v, 500);
@@ -85,7 +102,8 @@ const Sfx = (() => {
     // 내가 이겼을 때 덧붙는 관통음
     pierce(v = 1) { noise(0.5, 0.35 * v, 400, 'bandpass', 6000); tone(220, 0.4, 'sawtooth', 0.08 * v, 1600); },
     // 내가 맞았을 때 덧붙는 금 가는 소리
-    hurt(v = 1) { tone(420, 0.5, 'sawtooth', 0.1 * v, 90); noise(0.25, 0.25 * v, 6000, 'highpass', 1200, 0.05); },
+    heartLoss(v = 1) { if (!play('heartLoss', v)) this.hurt(v); },
+    hurt(v = 1) { if (play('hurt', v)) return; tone(420, 0.5, 'sawtooth', 0.1 * v, 90); noise(0.25, 0.25 * v, 6000, 'highpass', 1200, 0.05); },
     // BREAK: 완전 파괴
     shatter(v = 1) {
       noise(1.1, 0.6 * v, 4000, 'lowpass', 60); tone(45, 1.0, 'sine', 0.5 * v, 22);
@@ -102,7 +120,7 @@ const Sfx = (() => {
     whoosh(v = 1) { noise(0.32, 0.22 * v, 600, 'bandpass', 3800); tone(500, 0.2, 'sine', 0.03 * v, 1400); },
     touch(v = 1) { tone(900, 0.05, 'triangle', 0.04 * v, 700); },
     qualify(pos) {
-      tone(60, 0.6, 'sine', 0.4, 32); noise(0.6, 0.25, 8000, 'highpass', 1500);
+      if (!play('finish')) { tone(60, 0.6, 'sine', 0.4, 32); noise(0.6, 0.25, 8000, 'highpass', 1500); }
       const b = pos === 1 ? 659 : 523;
       [0, 4, 7, 12, 16, 19].forEach((s, i) => tone(b * Math.pow(2, s / 12), 0.25, 'square', 0.06, null, i * 0.05));
     },
@@ -121,9 +139,9 @@ const Sfx = (() => {
     threat() { tone(1320, 0.06, 'square', 0.035); tone(990, 0.06, 'square', 0.03, null, 0.07); },
     spawn(v = 1) { tone(300, 0.3, 'sine', 0.08 * v, 900); noise(0.3, 0.12 * v, 2000, 'bandpass', 6000); },
     // ---------- LAB 05 ----------
-    coin(i, v = 1) { const f = 988 * Math.pow(2, Math.min(i, 24) / 12); tone(f, 0.05, 'square', 0.035 * v); tone(f * 1.335, 0.2, 'triangle', 0.1 * v, null, 0.045); },   // i가 커질수록 반음씩 올라간다
-    loot(all) { [0, 3, 7, 12].forEach((s, i) => tone(1568 * Math.pow(2, s / 12), 0.12, 'triangle', 0.09, null, 0.02 + i * 0.02)); noise(all ? 0.6 : 0.3, 0.2, 6500, 'highpass', 2500, 0.02); },
-    slow(v = 1) { noise(0.35, 0.28 * v, 2600, 'bandpass', 500); tone(420, 0.32, 'sawtooth', 0.08 * v, 110); },
+    coin(i, v = 1) { if (play('coin', v, 0.55 * Math.pow(2, Math.min(i, 24) / 24))) return; const f = 988 * Math.pow(2, Math.min(i, 24) / 12); tone(f, 0.05, 'square', 0.035 * v); tone(f * 1.335, 0.2, 'triangle', 0.1 * v, null, 0.045); },   // i가 커질수록 반음씩 올라간다
+    loot(all) { if (play('loot', all ? 1.2 : 1)) return; [0, 3, 7, 12].forEach((s, i) => tone(1568 * Math.pow(2, s / 12), 0.12, 'triangle', 0.09, null, 0.02 + i * 0.02)); noise(all ? 0.6 : 0.3, 0.2, 6500, 'highpass', 2500, 0.02); },
+    slow(v = 1) { if (play('slow', v)) return; noise(0.35, 0.28 * v, 2600, 'bandpass', 500); tone(420, 0.32, 'sawtooth', 0.08 * v, 110); },
     crater(hot, v = 1) { if (hot) { noise(0.9, 0.55 * v, 300, 'lowpass', 3500); tone(70, 0.8, 'sine', 0.6 * v, 260); tone(200, 0.6, 'sawtooth', 0.1 * v, 1300); } else { noise(0.45, 0.6 * v, 900, 'lowpass', 80); tone(120, 0.35, 'sine', 0.5 * v, 35); } },
     gravity(low) { tone(low ? 220 : 520, 0.7, 'sine', 0.16, low ? 660 : 90); tone(low ? 330 : 390, 0.7, 'triangle', 0.07, low ? 990 : 65, 0.05); },
     biome() { [0, 5, 9, 12].forEach((s, i) => tone(523 * Math.pow(2, s / 12), 0.35, 'triangle', 0.08, null, i * 0.07)); noise(0.8, 0.14, 600, 'bandpass', 4500); },
@@ -141,7 +159,7 @@ const Sfx = (() => {
     stealth(v = 1) { tone(1400, 0.5, 'sine', 0.09 * v, 240); noise(0.6, 0.16 * v, 5000, 'bandpass', 500); [12, 7, 3].forEach((s, i) => tone(523 * Math.pow(2, s / 12), 0.3, 'sine', 0.06 * v, null, i * 0.09)); },
     stealthEnd(v = 1) { tone(260, 0.3, 'sine', 0.08 * v, 1200); },
     missileTick(k, v = 1) { tone(740 + 700 * k, 0.07, 'square', (0.06 + 0.04 * k) * v); noise(0.04, 0.12 * v, 2500, 'bandpass'); },   // 시전 예고: 점점 빨라지고 높아진다
-    missileGo(v = 1) { noise(0.9, 0.5 * v, 900, 'bandpass', 5200); tone(240, 0.7, 'sawtooth', 0.13 * v, 1100); tone(70, 0.35, 'sine', 0.5 * v, 32); },
+    missileGo(v = 1) { if (play('missile', v)) return; noise(0.9, 0.5 * v, 900, 'bandpass', 5200); tone(240, 0.7, 'sawtooth', 0.13 * v, 1100); tone(70, 0.35, 'sine', 0.5 * v, 32); },
     missileHit(v = 1) { tone(110, 0.4, 'sine', 0.6 * v, 28); noise(0.7, 0.6 * v, 2600, 'lowpass', 80); tone(900, 0.5, 'triangle', 0.1 * v, 180, 0.05); },
     // 소리폭탄: 네 박자 카운트(도-미-솔-시) → 드롭에서 신나는 C장조 한 소절. 배경음은 잠깐 낮춘다
     beat(i, v = 1) {
@@ -153,7 +171,7 @@ const Sfx = (() => {
       if (!ctx) return;
       const st = 0.105, n = (s, b = 523.25) => b * Math.pow(2, s / 12), t = ctx.currentTime;
       bgmG.gain.setTargetAtTime(BGM_PLAY * 0.25, t, 0.03); bgmG.gain.setTargetAtTime(bgmOn ? BGM_PLAY : BGM_IDLE, t + 1.5, 0.3);
-      tone(75, 0.6, 'sine', 0.65 * v, 30); noise(0.5, 0.4 * v, 5000, 'lowpass', 300);
+      if (!play('bomb', v)) tone(75, 0.6, 'sine', 0.65 * v, 30); noise(0.5, 0.4 * v, 5000, 'lowpass', 300);
       [0, 4, 7, 12].forEach(s => tone(n(s), 0.4, 'sawtooth', 0.055 * v));             // 화음 한 방
       for (const [s, k] of [[12, 0], [12, 1], [16, 2], [19, 3], [17, 5], [16, 6], [14, 7], [19, 8], [24, 10]]) {   // 멜로디 [음, 칸]
         tone(n(s), k === 10 ? 0.5 : 0.13, 'square', 0.075 * v, null, 0.12 + k * st); tone(n(s + 12), 0.1, 'triangle', 0.045 * v, null, 0.12 + k * st);

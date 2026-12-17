@@ -401,6 +401,16 @@ async function open(browser, opts = {}) {
     }
   });
 
+  await test('새 효과음: 12종이 모두 풀리고 실제로 재생된다 · OFF거나 파일이 없으면 예전 전자음 · 오류 없음', async () => {
+    for (const how of ['on', 'off', 'missing']) {
+      const { ctx, page, errors } = await open(browser, { before: async p => { if (how === 'missing') await p.route('**/js/samples.js*', r => r.abort()); } });
+      await page.click('#btnStart', { force: true }); await page.waitForTimeout(600);
+      const s = await page.evaluate(how => { CFG.sfxRec = how !== 'off'; let rec = 0, osc = 0; const A = AudioContext.prototype, o = A.createOscillator; A.createOscillator = function () { osc++; return o.call(this); }; const st = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { if (this.buffer && this.buffer.duration !== 2) rec++; return st.apply(this, a); };
+        for (const [n, ...a] of [['jump'], ['perfect', 3], ['pad', 'speed'], ['slow'], ['crash'], ['hurt'], ['heartLoss'], ['coin', 5], ['loot', true], ['qualify', 1], ['missileGo'], ['drop']]) Sfx[n](...a); return { rec, osc }; }, how);
+      ok(how === 'on' ? s.rec === 12 : s.rec === 0 && s.osc > 40, how + JSON.stringify(s)); ok(!errors.filter(e => !/ERR_FAILED|Failed to load/.test(e)).length, how + errors.join()); await ctx.close();
+    }
+  });
+
   console.log(`\n${pass} passed, ${fail} failed`);
   await browser.close();
   process.exit(fail ? 1 : 0);

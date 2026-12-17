@@ -946,5 +946,10 @@ test('점프 추진: 화산 · 저중력에서 직접 점프하면 공중에서�
   assert(fly('ORIGINAL', {}, true) < 0);
 });
 
+test('순위 밖으로 하트를 잃으면 4초 동안 CRASH를 당하지 않고, 끝나면 다시 당한다 · 0이면 보호 없음', () => {
+  const hit = (safe, wait) => { const { race, add } = lab({ rankSafe: safe, rankOut: false }), a = add('A', 0, 2400, { boostT: 99 }), p = add('P', 200, 900, { isPlayer: true }); assert(race.spare(p) && p.dur === p.maxDur - 1); p.invT -= wait; const d = p.dur; a.x = p.x - 40; a.y = p.y; a.vx = 2600; p.vx = 900; for (let i = 0; i < 20; i++) race.collide(); return p.dur < d; };
+  assert(!hit(4, 0) && !hit(4, 3.9)); assert(hit(4, 4) && hit(0, 0));
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
