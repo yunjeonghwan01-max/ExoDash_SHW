@@ -1,7 +1,7 @@
 'use strict';
 // =====================================================================
 //  사운드: 전시판 Web Audio 합성음을 가져와 레이스용 소리(CRASH · 파쇄 · 결승선 · 점프)를 더했다.
-//  BGM 은 전시판 파일(../../assets/audio/bgm.mp3)을 그대로 쓴다. vol 인자로 거리 감쇠.
+//  BGM: ORIGINAL 은 전시판 파일(../../assets/audio/bgm.mp3) 그대로, 나머지는 bgm/ 폴더. vol 인자로 거리 감쇠.
 // =====================================================================
 const Sfx = (() => {
   let ctx = null, crowdG = null, master = null, out = null, windG = null, windF = null, noiseBuf = null, bgmG = null, bgmEl = null;
@@ -9,6 +9,9 @@ const Sfx = (() => {
   const VOL = 0.55, BGM_PLAY = 0.3, BGM_IDLE = 0.1;
   const BGM_URL = '../../assets/audio/bgm.mp3?v=4';
   const FILE = location.protocol === 'file:';
+  // 새 배경음 (ElevenLabs Music v2): [bgm/파일, 반복 시작(s), 반복 길이(s) = 마디 수 × 240/BPM, 크기]. 고른 곡만 불러온다
+  const BGMS = { NEON: ['neon', 0.02, 40 * 240 / 150, 1.1], POP: ['pop', 13.95, 24 * 240 / 140, 1.05], DRUM: ['dnb', 11.054, 36 * 240 / 174, 1.1], FUNK: ['funk', 0.025, 32 * 240 / 124.02, 0.9] };
+  let bgmWant = null, bgmNow = null, bgmSrc = null, bgmTimer = 0;
 
   function init() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -28,10 +31,38 @@ const Sfx = (() => {
     const cf = ctx.createBiquadFilter(); cf.type = 'bandpass'; cf.frequency.value = 850; cf.Q.value = 0.9;
     crowdG = ctx.createGain(); crowdG.gain.value = 0; src.connect(cf); cf.connect(crowdG); crowdG.connect(out); src.start();
     bgmG = ctx.createGain(); bgmG.gain.value = bgmOn ? BGM_PLAY : BGM_IDLE; bgmG.connect(master);
-    if (FILE) { bgmEl = new Audio(BGM_URL); bgmEl.loop = true; bgmEl.volume = muted ? 0 : VOL * BGM_IDLE; bgmEl.play().catch(() => {}); }
-    else fetch(BGM_URL).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buf => {
-      const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(bgmG); s.start();
-    }).catch(() => {});
+  }
+  // 매 프레임 부른다 → M 키 · LAB · 초기화 · 슬롯 불러오기 어디서 바뀌어도 따라간다. 새 곡이 준비될 때까지 앞 곡이 계속 나온다
+  function track() {
+    const n = CFG.bgmTrack;
+    if (!ctx || !CFG.sound || n === bgmWant) return;
+    const first = bgmWant === null; bgmWant = n; clearTimeout(bgmTimer);
+    bgmTimer = setTimeout(() => startBgm(n).catch(() => { if (n === bgmWant) Panel.toast('배경음을 불러오지 못해 앞 곡을 계속 틉니다'); }), first ? 0 : 250);      // M 연타 때 지나친 곡은 불러오지 않는다
+  }
+  function swapBgm(n, src) {
+    if (bgmSrc) bgmSrc.stop(); if (bgmEl && src) bgmEl.pause();
+    bgmSrc = src; bgmNow = n;
+  }
+  async function startBgm(n) {
+    const T = BGMS[n];
+    if (!T && FILE) {
+      if (!bgmEl) { bgmEl = new Audio(BGM_URL); bgmEl.loop = true; }
+      bgmEl.volume = muted ? 0 : VOL * (bgmOn ? BGM_PLAY : BGM_IDLE); bgmEl.play().catch(() => {}); swapBgm(n, null); return;
+    }
+    let raw;
+    if (T) {
+      await new Promise((ok, no) => { const s = document.createElement('script'); s.src = `bgm/${T[0]}.js?v=1`; s.onload = ok; s.onerror = no; document.head.appendChild(s); s.addEventListener('load', () => s.remove()); });
+      raw = Uint8Array.from(atob(BGM_DATA[T[0]]), c => c.charCodeAt(0)).buffer; BGM_DATA[T[0]] = null;
+    } else raw = await (await fetch(BGM_URL)).arrayBuffer();
+    const buf = await ctx.decodeAudioData(raw);
+    if (n !== bgmWant) return;
+    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.loop = true; s.connect(g); g.connect(bgmG);
+    if (T) {
+      s.loopStart = T[1]; s.loopEnd = T[1] + T[2]; g.gain.value = T[3];
+      const R = buf.sampleRate, F = Math.floor(0.015 * R), a = Math.round(s.loopStart * R), e = Math.min(buf.length, Math.round(s.loopEnd * R));
+      for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 1; i <= F; i++) { const k = i / F; d[e - i] = d[e - i] * k + d[a - i] * (1 - k); } } // 이음매 15ms를 겹쳐 '틱' 소리를 없앤다
+    }
+    swapBgm(n, s); s.start(0, T ? T[1] : 0);
   }
   function tone(f, dur, type = 'sine', vol = 0.2, f2 = null, delay = 0) {
     if (!ctx || vol < 0.003) return;
@@ -68,6 +99,8 @@ const Sfx = (() => {
   return {
     init,
     get ready() { return !!ctx; },
+    get bgmNow() { return bgmNow; },
+    track,
     setMuted(m) { muted = m; if (master) master.gain.value = m ? 0 : VOL; if (bgmEl) bgmEl.volume = m ? 0 : VOL * (bgmOn ? BGM_PLAY : BGM_IDLE); },
     bgm(on) { bgmOn = on; if (bgmEl) bgmEl.volume = muted ? 0 : VOL * (on ? BGM_PLAY : BGM_IDLE); if (bgmG) bgmG.gain.setTargetAtTime(on ? BGM_PLAY : BGM_IDLE, ctx.currentTime, 0.3); },
     wind(s) { if (!ctx) return; const t = ctx.currentTime; windF.frequency.setTargetAtTime(220 + s * 2400, t, 0.08); windG.gain.setTargetAtTime(Math.min(0.3, s * s * 0.24), t, 0.08); },

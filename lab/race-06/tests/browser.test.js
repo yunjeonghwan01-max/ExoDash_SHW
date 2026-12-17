@@ -411,6 +411,16 @@ async function open(browser, opts = {}) {
     }
   });
 
+  await test('배경음: M 키로 5곡 순환 · 고른 곡만 내려받음 · 연타해도 마지막 곡 · 새로고침해도 유지 · 실패하면 앞 곡 유지 · 오류 없음', async () => {
+    const { ctx, page, errors, requests } = await open(browser); const got = () => requests.filter(u => /\/bgm\/\w+\.js/.test(u)).map(u => u.match(/bgm\/(\w+)/)[1]).join();
+    const now = n => page.waitForFunction(n => Sfx.bgmNow === n, n, { timeout: 15000 });
+    await page.click('#btnStart', { force: true }); await now('ORIGINAL'); ok(got() === '', '미리 받음 ' + got());
+    for (const n of ['NEON', 'POP', 'DRUM', 'FUNK', 'ORIGINAL']) { await page.keyboard.press('KeyM'); await now(n); if (n === 'NEON') await page.screenshot({ path: path.join(SHOT, 'bgm.png') }); }
+    ok(got() === 'neon,pop,dnb,funk', got()); for (let i = 0; i < 3; i++) await page.keyboard.press('KeyM'); await now('DRUM'); ok(got() === 'neon,pop,dnb,funk,dnb', '연타 ' + got());
+    await page.route('**/bgm/funk.js*', r => r.abort()); await page.keyboard.press('KeyM'); await page.waitForTimeout(700); ok(await page.evaluate(() => Sfx.bgmNow === 'DRUM' && RaceLab.CFG.bgmTrack === 'FUNK'), '실패 시 앞 곡');
+    await page.reload(); ok(await page.evaluate(() => RaceLab.CFG.bgmTrack) === 'FUNK', '저장'); ok(!errors.filter(e => !/ERR_FAILED|Failed to load/.test(e)).length, errors.join()); await ctx.close();
+  });
+
   console.log(`\n${pass} passed, ${fail} failed`);
   await browser.close();
   process.exit(fail ? 1 : 0);
