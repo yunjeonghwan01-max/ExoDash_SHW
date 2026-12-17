@@ -88,6 +88,14 @@ const Sfx = (() => {
       for (let i = 0; i < 7; i++) tone(1500 + Math.random() * 2500, 0.12, 'triangle', 0.05 * v, 600, 0.02 + i * 0.04);
       noise(0.6, 0.3 * v, 8000, 'highpass', 3000, 0.08);
     },
+    // 몸싸움: 둔탁한 고무공 부딪힘 (세기 s 0~1)
+    bump(v = 1, s = 0.5) {
+      tone(150 + 60 * s, 0.13, 'sine', (0.18 + 0.22 * s) * v, 55);
+      noise(0.09, (0.12 + 0.2 * s) * v, 900, 'lowpass', 200);
+      tone(1300 + 500 * s, 0.035, 'square', 0.035 * v, 700);
+    },
+    // 근접 통과: 짧은 바람 가르는 소리
+    whoosh(v = 1) { noise(0.32, 0.22 * v, 600, 'bandpass', 3800); tone(500, 0.2, 'sine', 0.03 * v, 1400); },
     touch(v = 1) { tone(900, 0.05, 'triangle', 0.04 * v, 700); },
     qualify(pos) {
       tone(60, 0.6, 'sine', 0.4, 32); noise(0.6, 0.25, 8000, 'highpass', 1500);

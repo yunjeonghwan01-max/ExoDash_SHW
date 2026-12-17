@@ -24,6 +24,7 @@ class Stats {
     this.land = { perfect: 0, great: 0, late: 0, early: 0, normal: 0, judged: 0 };
     this.aiLand = { perfect: 0, judged: 0 };
     this.jumps = 0; this.aiJumps = 0;
+    this.body = { bumps: 0, playerBumps: 0, playerPops: 0, maxBumpKmh: 0, nearMiss: 0, playerSlipSec: 0 };
     this.rounds = [];              // 결승선마다 플레이어 결과
     this.eliminations = [];        // 모든 탈락 (원인별)
     this.elimCause = null; this.elimRound = 0;
@@ -38,6 +39,7 @@ class Stats {
     this.t += dt;
     if (!p || !p.alive) return;
     this.runT += dt;
+    if (p.slip > 0.15) this.body.playerSlipSec += dt;
     const k = p.kmh;
     this.speedInt += k * dt; if (k > this.maxKmh) this.maxKmh = k;
     this.rankInt += p.rank * dt;
@@ -83,6 +85,10 @@ class Stats {
     this.bucket(this.dvAll, dvKmh); if (pl) this.bucket(this.dvPlayer, dvKmh);
     if (result === 'crash') this.bucket(this.dvCrash, dvKmh);
   }
+  bump(pl, kmh, pop) {
+    this.body.bumps++;
+    if (pl) { this.body.playerBumps++; if (pop > 300) this.body.playerPops++; this.body.maxBumpKmh = Math.max(this.body.maxBumpKmh, Math.round(kmh)); }
+  }
   crashEvent(race, w, l, dvKmh, res) {
     this.crash.all++;
     if (!w.isPlayer && !l.isPlayer) this.crash.aiVsAi++;
@@ -126,6 +132,7 @@ class Stats {
       perfectRate: this.land.judged ? Math.round(this.land.perfect / this.land.judged * 100) : 0,
       aiPerfectRate: this.aiLand.judged ? Math.round(this.aiLand.perfect / this.aiLand.judged * 100) : 0,
       manualJumps: this.jumps, aiManualJumps: this.aiJumps,
+      body: Object.assign({ slipPct: Math.round(this.body.playerSlipSec / T * 100) }, this.body, { playerSlipSec: r1(this.body.playerSlipSec) }),
       finishesPassed: this.finishesPassed,
       rounds: this.rounds.slice(),
       eliminatedBy: this.elimCause, eliminatedRound: this.elimRound,

@@ -52,6 +52,8 @@
       `CRASH: ${c.crashMode} (A ${c.absKmh} / B ${c.relMinKmh}+${Math.round(c.relRatio * 100)}% / C ${c.boostMinKmh} / D ${c.hybNormalKmh}·${c.hybBoostKmh}) · 내구도 ${c.maxDur} · 감속 ${c.crashDecel} · 탈선 ${c.derailT}s · 무적 ${c.invulnT}s · 회복 ${c.finishHeal}`,
       `결과: ${s.playTimeSec}s · 결승선 ${s.finishesPassed}개 · 탈락 ${s.eliminatedBy || '없음'}(R${s.eliminatedRound || '-'})`,
       `속도: 평균 ${s.avgKmh} / 최고 ${s.maxKmh} km/h · 평균 순위 ${s.avgRank} · 순위변화 ${s.rankChanges} · 추월 ${s.overtakes}/피추월 ${s.overtaken} · 주변 ${s.avgNearbyRivals}명 · 선두-후미 ${s.avgLeaderTailGapM}m`,
+      `몸싸움: ${c.body ? 'ON' : 'OFF'} (밀기 ${c.bodyPush} · 넘기 ${c.bodyLift} · 속도유지 ${c.bodyKeep}) · 슬립스트림 ${c.slip ? 'ON ' + c.slipStr + '/' + c.slipDist + 'm' : 'OFF'}`,
+      `몸싸움 결과: 전체 ${s.body ? s.body.bumps : 0}회 · 나 ${s.body ? s.body.playerBumps : 0}회 (타고넘기 ${s.body ? s.body.playerPops : 0}, 최대 ${s.body ? s.body.maxBumpKmh : 0}km/h) · 근접통과 ${s.body ? s.body.nearMiss : 0} · 슬립 ${s.body ? s.body.slipPct : 0}%`,
       `접촉 ${s.contacts && s.contacts.all}(나 ${s.contacts && s.contacts.player}) · CRASH 승 ${s.crash && s.crash.win}/패 ${s.crash && s.crash.lose} · 연속피격 ${s.crash && s.crash.chainHits} · 파괴(전체) ${s.crash && s.crash.breaksAll} · 피격 후 손실 ${s.avgLossAfterCrashM}m · 순위하락 ${s.avgRankDropAfterCrash}`,
       `착지: PERFECT ${s.perfectRate}% (AI ${s.aiPerfectRate}%) · 수동점프 ${s.manualJumps}회 · 라운드: ${(s.rounds || []).map(x => x.pos + '/' + x.of).join(' ')}`,
       `접촉 속도차 분포(km/h ${(s.dvBucketsKmh || []).join(',')}): 전체 [${s.dvAll}] / CRASH [${s.dvCrash}]`,
@@ -68,11 +70,11 @@
     const items = [
       ['통과 결승선', s.finishesPassed], ['플레이 시간', s.playTimeSec + 's'], ['평균 / 최고', s.avgKmh + ' / ' + s.maxKmh],
       ['평균 순위', s.avgRank], ['추월 / 피추월', s.overtakes + ' / ' + s.overtaken], ['CRASH 승 / 패', s.crash.win + ' / ' + s.crash.lose],
-      ['PERFECT', s.perfectRate + '%'], ['접촉', s.contacts.player], ['수동 점프', s.manualJumps],
+      ['PERFECT', s.perfectRate + '%'], ['접촉', s.contacts.player], ['수동 점프', s.manualJumps], ['몸싸움 / 근접', (s.body ? s.body.playerBumps : 0) + ' / ' + (s.body ? s.body.nearMiss : 0)],
     ];
     $('resGrid').innerHTML = items.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('');
     $('resRounds').innerHTML = s.rounds.map(x => `<span class="${x.qualified ? 'ok' : x.exempt ? 'ex' : 'no'}">R${x.round} ${x.pos}/${x.of}</span>`).join('') || '<span class="no">첫 결승선 전 탈락</span>';
-    $('resMeta').textContent = `Seed ${race.seed} · ${race.presetName} · CRASH ${CFG.crashMode} · 수동 점프 ${CFG.manualJump ? 'ON' : 'OFF'}`;
+    $('resMeta').textContent = `Seed ${race.seed} · ${race.presetName} · CRASH ${CFG.crashMode} · 수동 점프 ${CFG.manualJump ? 'ON' : 'OFF'} · 몸싸움 ${CFG.body ? 'ON' : 'OFF'}`;
     show('result');
     Sfx.bgm(false); Sfx.silenceWind();
   }
@@ -106,6 +108,7 @@
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => jb.addEventListener(ev, () => jb.classList.remove('down')));
   jb.addEventListener('contextmenu', e => e.preventDefault());
   function requestJump() { if (LAB.state === 'play' && race && race.phase !== 'countdown') race.player.jumpReq = 0.12; }
+  function toggleBody() { Config.set('body', !CFG.body); pop('몸싸움 ' + (CFG.body ? 'ON' : 'OFF'), CFG.body ? '#ffb02b' : '#ffffff', 30); Panel.quick(); }
   function toggleJump() { Config.set('manualJump', !CFG.manualJump); refreshJumpBtn(); pop('수동 점프 ' + (CFG.manualJump ? 'ON' : 'OFF'), CFG.manualJump ? '#3dff7a' : '#ffffff', 30); Panel.quick(); }
 
   $('labBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); openPanel(); });
@@ -129,6 +132,7 @@
     if (c === 'Space') { e.preventDefault(); if (LAB.state === 'play') keyHold = true; else if ((LAB.state === 'title' || LAB.state === 'result') && !e.repeat) { Sfx.init(); startRace(LAB.state === 'result' ? 'same' : 'auto'); } }
     else if (c === 'KeyW' || c === 'ArrowUp') { e.preventDefault(); if (!e.repeat) requestJump(); }
     else if (c === 'KeyJ' && !e.repeat) toggleJump();
+    else if (c === 'KeyB' && !e.repeat) toggleBody();
     else if (c === 'KeyL' && !e.repeat) openPanel();
     else if (c === 'KeyR' && !e.repeat && LAB.state !== 'title') startRace('auto');
     else if ((c === 'Escape' || c === 'KeyP') && !e.repeat) { if (LAB.state === 'play') pause(); else if (LAB.state === 'pause') resume(); }
@@ -182,7 +186,7 @@
   // ---------- 시작 ----------
   Sfx.setMuted(!CFG.sound);
   $('buildTag').textContent = `build ${LAB.BUILD}`;
-  function refreshTitleMeta() { $('titleMeta').textContent = `Seed ${CFG.seed}${CFG.seedLock ? ' (고정)' : ''} · ${CFG.preset} · CRASH ${CFG.crashMode} · 수동 점프 ${CFG.manualJump ? 'ON' : 'OFF'} · 참가 ${CFG.racers}명`; }
+  function refreshTitleMeta() { $('titleMeta').textContent = `Seed ${CFG.seed}${CFG.seedLock ? ' (고정)' : ''} · ${CFG.preset} · CRASH ${CFG.crashMode} · 수동 점프 ${CFG.manualJump ? 'ON' : 'OFF'} · 몸싸움 ${CFG.body ? 'ON' : 'OFF'} · 참가 ${CFG.racers}명`; }
   refreshTitleMeta();
   show('title'); setHud(false);
   requestAnimationFrame(frame);

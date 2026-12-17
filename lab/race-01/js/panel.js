@@ -4,7 +4,7 @@
 // =====================================================================
 const Panel = (() => {
   const $ = id => document.getElementById(id);
-  const TABS = ['RACE', 'CONTROL', 'CRASH', 'TRACK', 'SYSTEM', 'STATS'];
+  const TABS = ['RACE', 'CONTROL', 'CRASH', 'BODY', 'TRACK', 'SYSTEM', 'STATS'];
   const APPLY_TXT = { live: '즉시', next: '다음 결승선부터', restart: '재시작 필요' };
   let tab = 'RACE', pendingRestart = false, onClose = null;
   const el = $('labPanel'), body = $('lpBody'), tabsEl = $('lpTabs');
@@ -29,6 +29,8 @@ const Panel = (() => {
     $('qJump').classList.toggle('on', CFG.manualJump);
     $('qCrash').textContent = 'CRASH · ' + CFG.crashMode;
     $('qCrash').classList.toggle('on', CFG.crashMode !== 'OFF');
+    $('qBody').textContent = '몸싸움 ' + (CFG.body ? 'ON' : 'OFF');
+    $('qBody').classList.toggle('on', CFG.body);
   }
   function row(s) {
     const r = document.createElement('div'); r.className = 'lp-row';
@@ -119,7 +121,7 @@ const Panel = (() => {
       }));
       body.appendChild(g);
       const n = document.createElement('div'); n.className = 'lp-note';
-      n.innerHTML = `설정은 자동 저장되어 새로고침 후에도 유지됩니다 (localStorage: <code>${CFG_KEY}</code>, 전시판과 분리). 온라인 랭킹에는 기록하지 않습니다.<br>단축키: Space 가속 · W/↑ 점프 · J 수동 점프 ON/OFF · L 패널 · R 재시작 · P 일시정지<br>build ${LAB.BUILD} · <a href="../../" target="_blank" rel="noopener">전시 버전 열기</a>`;
+      n.innerHTML = `설정은 자동 저장되어 새로고침 후에도 유지됩니다 (localStorage: <code>${CFG_KEY}</code>, 전시판과 분리). 온라인 랭킹에는 기록하지 않습니다.<br>단축키: Space 가속 · W/↑ 점프 · J 수동 점프 ON/OFF · B 몸싸움 ON/OFF · L 패널 · R 재시작 · P 일시정지<br>build ${LAB.BUILD} · <a href="../../" target="_blank" rel="noopener">전시 버전 열기</a>`;
       body.appendChild(n);
     }
   }
@@ -197,6 +199,7 @@ const Panel = (() => {
   $('lpSameSeed').addEventListener('click', () => restart('same'));
   $('lpNewSeed').addEventListener('click', () => restart('new'));
   $('qJump').addEventListener('click', () => { Config.set('manualJump', !CFG.manualJump); quick(); if (tab === 'CONTROL') render(); });
+  $('qBody').addEventListener('click', () => { Config.set('body', !CFG.body); quick(); if (tab === 'BODY') render(); });
   $('qCrash').addEventListener('click', () => { tab = 'CRASH'; render(); });
   $('copyClose').addEventListener('click', () => $('copyBox').classList.add('hidden'));
   // 패널 안 입력은 게임으로 새지 않게

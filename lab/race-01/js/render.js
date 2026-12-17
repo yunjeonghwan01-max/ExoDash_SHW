@@ -340,6 +340,22 @@ function drawWind(r) {
   });
   ctx.setLineDash([]); ctx.restore();
 }
+// 슬립스트림: 앞차가 만든 공기 흐름에 올라탄 표시 — 공 주변을 감싸며 뒤로 흐르는 선
+function drawSlip(r) {
+  const k = r.slip, t = View.time * 9;
+  ctx.save();
+  ctx.strokeStyle = r.isPlayer ? '#bff8ff' : '#ffffff';
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 4; i++) {
+    const ph = (t + i * 0.37) % 1, off = (i % 2 ? 1 : -1) * R * (0.75 + 0.25 * (i >> 1));
+    const x1 = r.x + R * 1.6 - ph * R * 5, len = R * (1.4 + 1.6 * k);
+    ctx.globalAlpha = k * (r.isPlayer ? 0.75 : 0.4) * Math.sin(ph * Math.PI);
+    ctx.lineWidth = r.isPlayer ? 3 : 2;
+    ctx.beginPath(); ctx.moveTo(x1, r.y + off); ctx.lineTo(x1 - len, r.y + off * 1.15); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawRacer(r, race, focus) {
   const T = race.world.terrain, vis = racerVisual(r);
   if (vis.alpha <= 0.01) return;
@@ -533,6 +549,7 @@ function renderWorld(race) {
   const crowd = vis.length > 7;
   vis.sort((a, b) => (a.isPlayer - b.isPlayer) || ((b.state === 'derail') - (a.state === 'derail')));
   for (const r of vis) drawTrail(r);
+  for (const r of vis) if (r.slip > 0.15 && r.state === 'race') drawSlip(r);
   drawWaves();
   for (const r of vis) { if (r.isPlayer && r.state === 'race') drawWind(r); drawRacer(r, race, f); }
   drawParticles();
