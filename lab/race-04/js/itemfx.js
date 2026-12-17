@@ -91,7 +91,7 @@ const itemZs = (lo = 1, hi = 1.8) => clamp(0.75 / View.eff(), lo, hi);   // 축�
 // ---------------- 큐브 ----------------
 function drawCubes(race, vb) {
   const T = race.world.terrain, t = View.time, p = race.player;
-  for (const g of race.items.groups) if (!g.only || g.only === p.id) for (const c of g.list) {
+  for (const g of race.items.groups) for (const c of g.list) {
     if (c.x < vb.l - 150 || c.x > vb.r + 150 || c.taken.has(p.id)) continue;
     const full = p.bag.length >= BAG_MAX, k = itemZs(1.1, 1.55), s = 34 * k, gy = T.heightAt(c.x), y = c.y - 4 + Math.sin(t * 4 + c.x) * 5;
     ctx.save(); ctx.globalAlpha = full ? 0.35 : 1;
@@ -166,7 +166,7 @@ function drawItemOver(r, race) {
   ctx.save(); ctx.translate(r.x, y); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   if (r.fx.stealth) drawGhost(r, t);
   if (r.fx.bubble) drawBubble(r.fx.bubble, t);
-  if (r.fx.slow) {                                   // 미사일에 맞음: 빙글 도는 별 = 지금 느리다 (들이받을 기회)
+  if (r.fx.slow || r.fx.stun) {                                   // 미사일에 맞음: 빙글 도는 별 = 지금 느리다 (들이받을 기회)
     for (let i = 0; i < 4; i++) {
       const a = t * 6 + i * Math.PI / 2;
       ctx.save(); ctx.translate(Math.cos(a) * R * 1.5 * z, -R * 1.5 * z + Math.sin(a) * 9); ctx.rotate(t * 4 + i); ctx.beginPath();
@@ -283,7 +283,8 @@ function updateItemFX(race, dt) {
 // ---------------- 사건 → 연출 · 소리 ----------------
 const itemVol = r => r.isPlayer ? 1 : vol(r.x, r.y);
 Bus.on('cubes', () => { pop('? 아이템 큐브!', '#ffe25a', 30); sfx('cube'); });
-Bus.on('cubeTake', (r, c) => { if (!r.isPlayer && !View.visible(c.x, c.y, 100)) return; burst(c.x, c.y, 22, { min: 200, max: 800, type: 'shard', size: 10, life: 0.7, cols: NOTE_COLS, vx: r.vx * 0.6, g: 700 }); wave(c.x, c.y, '#ffe25a', 900, 10); });
+Bus.on('cubeTake', (r, c) => { if (!r.isPlayer && !View.visible(c.x, c.y, 100)) return; burst(c.x, c.y, 22, { min: 200, max: 800, type: 'shard', size: 10, life: 0.7, cols: NOTE_COLS, vx: r.vx * 0.6, g: 700 }); wave(c.x, c.y, '#ffe25a', 900, 10); if (c.y - r.y > 150) wave(r.x, r.y, '#ffe25a', 900, 10); // 높이 지나가도 먹었다는 게 보이게
+  });
 Bus.on('itemGet', (r, id) => { if (r.isPlayer) { pop(ITEMS[id].label + ' 획득', ITEMS[id].color, 30); sfx('itemGet'); } });
 Bus.on('itemSwap', r => { if (r.isPlayer) sfx('itemSwap'); });
 Bus.on('itemCancel', r => { if (r.isPlayer) pop('시전 취소!', '#ff9aac', 28); sfx('itemCancel', itemVol(r)); });

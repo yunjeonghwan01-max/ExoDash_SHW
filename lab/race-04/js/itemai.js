@@ -13,7 +13,7 @@ class ItemMind {
   constructor(r) {
     this.r = r; this.rng = mulberry32((r.brain.phase * 1e8) ^ (r.nextFin * 7919 + 0x4c41));
     this.wait = 0.5; this.had = 0; this.held = 0; this.queue = null; this.follow = null; this.alarms = []; this.last = null;
-    this.noticed = new WeakSet(); this.crashSeen = new Map(); this.scanT = this.rng() * 0.1; this.will = new Map();
+    this.noticed = new WeakSet(); this.crashSeen = new Map(); this.scanT = this.rng() * 0.1;
   }
 }
 
@@ -34,7 +34,7 @@ const ItemAI = {
     if (m.follow) this.chain(r, race, m);
     if (m.queue) { this.act(r, race, m, dt); return; }
     if (CFG.roundRamp && race.curFin === 0) { m.early = true; m.held = 0; }
-    else if (m.early) { m.early = false; m.wait = Math.max(m.wait, m.rng.range(0, 9) * CFG.itemEarly); }   // 아껴 둔 것을 2라운드 시작에 한꺼번에 쏟지 않게 흩는다
+    else if (m.early) { m.early = false; m.wait = Math.max(m.wait, m.rng.range(0, 15) * CFG.itemEarly); }   // 아껴 둔 것을 2라운드 시작에 한꺼번에 쏟지 않게 흩는다
     if (!bag.length) { m.held = 0; return; }
     m.held += dt; m.wait -= dt;
     if (m.wait > 0 || m.follow) return;
@@ -223,6 +223,7 @@ const ItemAI = {
     return n;
   },
   decide(r, race, m) {
+    if (CFG.roundRamp && race.curFin === 0 && CFG.itemEarly >= 1) return;            // 첫 라운드는 막는 용도(watch)로만
     const S = this.look(r, race), b = r.brain, ids = [...new Set(r.bag)], rng = m.rng;
     const atk = CFG.itemAtk * (CFG.roundRamp && race.curFin === 0 ? 0.45 : 1), slip = 0.16 * (1.25 - b.sk) * CFG.aiMistake * b.p.mistake * (r.role === 'JOKER' ? 1.4 : 1);
     let best = null; const all = {};
@@ -244,22 +245,6 @@ const ItemAI = {
     m.queue = { id: best.id, t: rng.range(0.05, 0.3) * CFG.itemReact, why: best.why, target: best.target || null, next };
   },
 
-  // ---------- 큐브: 바닥 큐브는 뛰어넘지 않고, 공중 큐브는 닿을 때 점프한다. true면 이번 프레임의 다른 점프 판단을 쉰다 ----------
-  cube(r, race) {
-    if (!CFG.items || !CFG.aiCollect || !race.items.groups.length || r.bag.length >= BAG_MAX) return false;
-    const c = race.items.nextCube(r); if (!c) return false;
-    const gap = c.x - r.x, T = race.world.terrain, m = this.mind(r);
-    if (gap > r.vx * 0.9) return false;
-    if (!m.will.has(c)) { if (m.will.size > 8) m.will.clear(); m.will.set(c, m.rng() < lerp(0.5, 0.97, r.brain.sk)); }   // 큐브를 못 보고 지나치기도 한다
-    if (!m.will.get(c)) return false;
-    if (T.heightAt(c.x) - c.y < 120) return gap < r.vx * 0.55;
-    let x = r.x, y = r.y, vx = r.vx + r.nx * CFG.jumpPower, vy = r.vy + r.ny * CFG.jumpPower;
-    for (let t = 0; t < 0.9 && x < c.x + 60; t += 1 / 60) {
-      vy += G * 1.2 / 60; x += vx / 60; y += vy / 60;
-      if ((x - c.x) ** 2 + (y - c.y) ** 2 < ((CUBE_R + R) * 0.75) ** 2) { r.brain.jump(r, 'cube'); break; }
-    }
-    return true;
-  },
 };
 // c 말고도 맞힐 만한 더 먼 상대가 있는가
 function farther(S, c) { return S.list.some(q => q.g > c.g && q.g < 60 && q.hit && !q.s.air); }

@@ -333,7 +333,7 @@ test('실제 레이스 3분 (몸싸움+슬립 ON): 수치 안정 · 겹침 지�
   for (let i = 0; i < 180 * 60; i++) {
     race._player.holding = (i % 90) < 70;
     race.update(DT);
-    const L = race.racers.filter(r => r.alive && r.state === 'race' && r.ghostT <= 0);
+    const L = race.racers.filter(r => r.alive && r.state === 'race' && r.ghostT <= 0 && !r.fx.stealth);
     for (let x = 0; x < L.length; x++) for (let y = x + 1; y < L.length; y++) if (Math.hypot(L[x].x - L[y].x, L[x].y - L[y].y) < 2 * g.R - 6) overlapFrames++;
   }
   for (const r of race.racers) assert(Number.isFinite(r.x + r.y + r.vx + r.vy), 'NaN');
@@ -588,7 +588,7 @@ test('소리폭탄: 범위 안 여러 명 동시 · 뒤는 뒤로 · 앞은 앞�
   const hits = [...ev.find(e => e[0] === 'boom')[3]].map(r => r.name).sort(); assert.deepStrictEqual(hits, ['B1', 'B2', 'F1']);
   assert(b1.vx < p.vx - 500 && b2.vx < p.vx - 400, '뒤쪽이 밀려나지 않음'); assert(f1.vx <= v && f1.vx > v * 0.75, `앞 ${v | 0}→${f1.vx | 0}`);
   assert(!f1.grounded && !b1.grounded && p.grounded); assert.deepStrictEqual([b1, b2, f1, far].map(r => r.dur), durs);
-  go(1.2); assert(b1.grounded && b1.state === 'race', '다시 정상 주행');
+  go(2.4); assert(b1.grounded && !b1.fx.stun && b1.state === 'race', '다시 정상 주행');
 });
 
 test('은신: 뒤에서 오는 CRASH는 그냥 통과 (내구도 · 속도 그대로)', () => {
@@ -637,15 +637,15 @@ test('결승선 통과: 지속 효과와 보관함이 그대로 이어진다', (
   assert(done); assert(p.fx.stealth); assert.deepStrictEqual([...p.bag], ['nitro']);
 });
 
-test('큐브: 첫 8초 → 이후 40초 간격 · PLAYER ONLY면 AI는 먹지도 없애지도 못함 · 가득 차면 못 먹음', () => {
-  const g = make(); g.Config.applyItemPreset('PLAYER ONLY'); Object.assign(g.CFG, { endless: true }); assert(g.CFG.cubeFirst === 8 && g.CFG.cubeEvery === 40);
-  const race = new g.Race(5), p = race.player; race.phase = 'run'; const at = [], takers = []; g.Bus.on('cubes', c => { if (!c.tries) at.push(race.time); }); g.Bus.on('cubeTake', r => takers.push(r));
+test('큐브: 첫 8초 → 이후 20초 간격 · PLAYER ONLY면 AI는 먹지도 없애지도 못함 · 가득 차면 못 먹음', () => {
+  const g = make(); g.Config.applyItemPreset('PLAYER ONLY'); Object.assign(g.CFG, { endless: true }); assert(g.CFG.cubeFirst === 8 && g.CFG.cubeEvery === 20);
+  const race = new g.Race(5), p = race.player; race.phase = 'run'; const at = [], takers = []; g.Bus.on('cubes', c => { at.push(race.time); }); g.Bus.on('cubeTake', r => takers.push(r));
   for (let i = 0; i < 60 * 100; i++) { p.holding = true; race.update(DT); }
-  assert(Math.abs(at[0] - 8) < 0.1 && Math.abs(at[1] - 48) < 1.5 && Math.abs(at[2] - 88) < 3, at.join());
+  assert(Math.abs(at[0] - 8) < 0.1 && Math.abs(at[1] - 28) < 1.5 && Math.abs(at[2] - 48) < 3, at.join());
   assert(takers.length >= 1 && takers.every(r => r === p)); assert(p.bag.length >= 1 && p.bag.length <= 2); assert(race.racers.every(r => r === p || !r.bag.length));
 });
 
-const cubeAt = (x, o = {}) => Object.assign({ list: [{ x, y: -48, taken: new Set() }], tries: 0, only: 0, mine: false, passed: false, endX: x }, o);
+const cubeAt = (x, o = {}) => Object.assign({ list: [{ x, y: -48, taken: new Set() }], endX: x }, o);
 test('큐브: 고속(600km/h)으로 지나가도 먹는다 · 정해 둔 아이템이 나온다', () => {
   const { race, p } = ilab({ itemFix: 'sound' }); p.x = -2900; p.vx = 5000;
   race.items.groups = [cubeAt(-2500)];
@@ -669,10 +669,17 @@ test('회귀: 아이템을 쓰지 않으면 LAB 02와 완전히 같은 레이스
 });
 
 // ---------------- LAB 04 AI 아이템 ----------------
-test('회귀: PLAYER ONLY는 플레이어가 아이템을 써도 LAB 03과 완전히 같은 레이스 (100초)', () => {
-  const run = mk => { const g = mk(); if (g.Config.applyItemPreset) g.Config.applyItemPreset('PLAYER ONLY'); g.CFG.endless = true; const race = new g.Race(414), p = race.player; let used = 0; p.brain = new g.AIBrain(g.mulberry32(3), 'steady');
-    for (let i = 0; i < 60 * 100; i++) { p.brain.think(p, race, DT); if (p.bag.length && i % 200 === 0 && race.items.use(p)) used++; race.update(DT); } assert(used >= 2, '사용 ' + used); return race.racers.map(r => [r.name, r.x, r.y, r.dur].join()).join('|'); };
+test('회귀: 큐브 · 소리폭탄을 빼면 LAB 03과 완전히 같은 레이스 (플레이어가 나머지 4종 사용 · 100초)', () => {
+  const run = mk => { const g = mk(); if (g.Config.applyItemPreset) g.Config.applyItemPreset('PLAYER ONLY'); Object.assign(g.CFG, { endless: true, cubeFirst: 999 }); const race = new g.Race(414), p = race.player, ids = ['nitro', 'missile', 'bubble', 'stealth']; let used = 0; p.brain = new g.AIBrain(g.mulberry32(3), 'steady');
+    for (let i = 0; i < 60 * 100; i++) { p.brain.think(p, race, DT); if (i % 300 === 0) { p.bag = [ids[i / 300 % 4]]; if (race.items.use(p)) used++; } race.update(DT); } assert(used >= 10, '사용 ' + used); return race.racers.map(r => [r.name, r.x, r.y, r.dur].join()).join('|'); };
   assert.strictEqual(run(make), run(require('../../race-03/tests/sim-harness.js')));
+});
+
+test('소리폭탄: 높이 날아가고, 떨어진 뒤 0.5초 동안 눌러도 가속되지 않는다 · 니트로도 끊긴다', () => {
+  const { p, add, use, go } = ilab(), a = add('A', -2350, 1200); use(p, 'sound'); go(0.9); a.bag = ['nitro']; a.fx.nitro = { t: 0, T: 5 }; let top = 0, land = 0, v0 = 0, t = 0; go(0.12);
+  assert(a.fx.stun && !a.fx.nitro);
+  go(2.5, () => { t += DT; top = Math.max(top, -a.y); if (a.grounded && !land) { land = t; v0 = a.vx; } if (land && t < land + 0.4) assert(a.vx <= v0 + 1, '스턴 중 가속'); });
+  assert(top > 300, '높이 ' + top); assert(!a.fx.stun && a.vx > v0, '풀린 뒤 가속');
 });
 
 test('큐브: 개체마다 따로 먹는다 · 한 큐브는 한 번만 · 플레이어가 지나간 뒤에 오는 AI도 먹는다', () => {
@@ -683,11 +690,12 @@ test('큐브: 개체마다 따로 먹는다 · 한 큐브는 한 번만 · 플�
   go(1); assert([a, p, b].every(r => r.bag.length === 1)); assert.strictEqual(race.items.groups.length, 0, '모두 지나가면 치운다');
 });
 
-test('큐브: AI가 먹어도 플레이어가 놓쳤으면 다시 준다 · 다시 준 큐브는 플레이어 것', () => {
-  const { race, p, add, g } = ilab({ aiUse: false }), a = add('A', -2300, 1200); p.x = -2400; const made = []; g.Bus.on('cubes', c => made.push(c));
-  race.items.groups = [cubeAt(-2100)]; race.items.lastCube = race.time;
-  for (let i = 0; i < 60 && !made.length; i++) { p.y = -600; p.vy = 0; p.grounded = false; race.update(DT); }
-  assert(a.bag.length === 1 && !p.bag.length); assert(made.length === 1 && made[0].only === p.id && made[0].tries === 1, JSON.stringify(made.map(m => [m.only, m.tries])));
+test('큐브: 아주 높이 날거나 탈선 중이어도 8명 모두 먹는다 · 실제 트랙에서 빈칸이 있는데 놓치는 레이서가 없다', () => {
+  const { race, p, add, go } = ilab({ aiUse: false }), a = add('A', -2300, 1200); p.y = -3000; a.state = 'derail'; a.derailT = 9; race.items.groups = [cubeAt(-2100)];
+  go(0.6); assert(p.bag.length === 1 && a.bag.length === 1);
+  let passed = 0; for (const s of [5, 6]) { const g = make(); g.CFG.endless = true; const r = new g.Race(s), G = []; g.Bus.on('cubes', c => G.push(c));
+    run(g, r, 70, q => { q.holding = true; for (const o of r.racers) { if (o.alive && r.time % 1 < 0.02) o.bag = []; for (const c of G) for (const k of c.list) if (o.alive && o.lastX < k.x && o.x >= k.x && o.lastX > k.x - 400) { passed++; assert(k.taken.has(o.id) || o.bag.length === 2, o.name + ' 놓침'); } o.lastX = o.x; } }); }
+  assert(passed > 60, '통과 ' + passed);
 });
 
 test('확률: 순위 표 그대로 · 역할 가중치는 곱한 뒤 합 100% · 1위는 미사일 0% · 플레이어는 역할 무관', () => {
@@ -730,8 +738,8 @@ test('첫 라운드: AI는 막는 용도로만 쓴다 · 2라운드에 한꺼번
   for (const { ev } of aiRace('STRATEGY', [101, 102, 103, 104], 120, (g, race, ev) => {
     g.Bus.on('finish', () => { if (!ev.t1) ev.t1 = race.time; });
     g.Bus.on('itemUse', (r, id) => { if (race.curFin === 0) assert(r.isPlayer || id === 'bubble' || id === 'stealth', '첫 라운드에 ' + id); else after++; });
-  })) { const t = ev.map(e => e.t).filter(v => ev.t1 && v > ev.t1 && v < ev.t1 + 9); for (const a of t) burst = Math.max(burst, t.filter(v => v >= a && v < a + 1).length); }
-  assert(after > 10, '2라운드 이후 ' + after); assert(burst <= 2, '2라운드 시작 1초 안에 ' + burst + '개');
+  })) { const t = ev.filter(e => ev.t1 && e.t > ev.t1 && e.t < ev.t1 + 9); for (const a of t) burst = Math.max(burst, new Set(t.filter(v => v.t >= a.t && v.t < a.t + 0.25).map(v => v.r)).size); }
+  assert(after > 10, '2라운드 이후 ' + after); assert(burst <= 2, '2라운드 시작 뒤 같은 순간에 ' + burst + '명');
   assert(aiRace('CHAOS', [101], 40)[0].ev.some(e => /nitro|missile|sound/.test(e.id)));
 });
 

@@ -110,7 +110,6 @@ class Brain2 extends AIBrain {
     if (this.coastT > 0) { this.coastT -= dt; r.holding = false; this.mode = 'block'; }
     else { r.holding = true; this.mode = 'run'; }
     if (!CFG.manualJump || !CFG.aiJump || r.jumpCd > 0 || r.jumpReq > 0 || r.state !== 'race') return;
-    if (!(this.intent && this.intent.act === 'dodge') && ItemAI.cube(r, race)) return;
     if (this.intent && this.maneuver(r, race)) return;
     if (this.cleanPass(r, race)) return;
     this.hopCd -= dt;

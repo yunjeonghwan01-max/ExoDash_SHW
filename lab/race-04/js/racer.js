@@ -224,7 +224,7 @@ class Racer {
   onLanding(impact, nx, ny, airT, holding) {
     this.jelly.impulse(nx, ny, Math.min(7, impact / 220));
     const manual = this.manualAir; this.manualAir = false;
-    if (airT < MIN_AIR || this.state !== 'race') { this.resetAir(); return; }
+    if (airT < MIN_AIR || this.state !== 'race' || this.fx.stun) { this.resetAir(); return; }
     const tx = -ny, ty = nx;
     if (this.vx * tx + this.vy * ty > 0) { const add = impact * 0.22; this.vx += tx * add; this.vy += ty * add; }
     let q = 'normal';
