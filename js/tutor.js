@@ -28,9 +28,10 @@ class TutorRace extends Race {
   // 출발선에 옆으로 늘어선 8명. 플레이어는 가운데
   spawnInitial() {
     const T = this.world.terrain, put = (o, k) => { const x = START_X + k * 84, r = new Racer(Object.assign({ x, y: T.heightAt(x) - R, vx: 0, maxDur: CFG.maxDur }, o)); this.racers.push(r); return r; };
-    this._player = put({ name: 'YOU', hue: 322, isPlayer: true }, 0);
-    this.rival = put({ name: 'RED', hue: 0 }, 1);
-    [-1, 2, -2, 3, -3, -4].forEach((k, i) => put({ name: AI_NAMES[i], hue: [52, 135, 200, 262, 88, 28][i] }, k));
+    const me = playerHue(), hue = h => Math.min(Math.abs(h - me), 360 - Math.abs(h - me)) < 25 ? 322 : h;   // 내가 고른 색과 겹치면 비워 둔 분홍을 쓴다
+    this._player = put({ name: 'YOU', hue: me, isPlayer: true }, 0);
+    this.rival = put({ name: 'RED', hue: hue(0) }, 1);
+    [-1, 2, -2, 3, -3, -4].forEach((k, i) => put({ name: AI_NAMES[i], hue: hue([52, 135, 200, 262, 88, 28][i]) }, k));
     this.racers.forEach((r, i) => { r.goal = 2250 + i * 55; });
     this.rankAll();
   }

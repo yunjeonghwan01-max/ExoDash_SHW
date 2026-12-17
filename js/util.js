@@ -25,6 +25,9 @@ const F_KR = "'Black Han Sans','Malgun Gothic',sans-serif";
 
 // ---------- 저장 키 (예전 게임 mochiRush.* / ballRush.* · LAB exodashLab.* 과 분리) ----------
 const LS_PREFIX = 'zivos.';
+// 내 구체 색 (메인 화면에서 고른다). 저장값이 없거나 목록 밖이면 분홍
+const PLAYER_HUES = [322, 0, 28, 52, 135, 175, 200, 262];
+function playerHue() { try { const s = localStorage.getItem(LS_PREFIX + 'hue'); return s !== null && PLAYER_HUES.includes(+s) ? +s : 322; } catch (e) { return 322; } }
 
 // ---------- utils ----------
 const TAU = Math.PI * 2;

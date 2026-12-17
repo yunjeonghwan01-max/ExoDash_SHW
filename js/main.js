@@ -20,7 +20,7 @@
 
   // ---------- 레이스 시작 ----------
   function pickSeed(mode) {
-    if (mode === 'new' || (mode === 'auto' && !CFG.seedLock)) Config.set('seed', newSeed());
+    if (mode === 'new' || !LAB.DEV || (mode === 'auto' && !CFG.seedLock)) Config.set('seed', newSeed());   // 실전은 매판 새 맵 (바이옴 순서도 시드로 섞인다)
     return CFG.seed;
   }
   function startRace(mode = 'auto', first) {         // first: LAB에서 고른 시작 바이옴 (카운트다운도 짧게)
@@ -190,6 +190,12 @@
   const sndText = () => { document.querySelectorAll('.snd').forEach(b => { b.textContent = CFG.sound ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'; }); document.querySelectorAll('.bgm').forEach(b => { b.textContent = '♪ ' + CFG.bgmTrack; }); };
   document.querySelectorAll('.snd').forEach(b => b.addEventListener('click', () => { Sfx.init(); Config.set('sound', !CFG.sound); Sfx.setMuted(!CFG.sound); sndText(); }));
   document.querySelectorAll('.bgm').forEach(b => b.addEventListener('click', () => LAB.nextBgm()));
+  // 내 구체 색
+  const HUE_NAMES = ['분홍', '빨강', '주황', '노랑', '초록', '민트', '하늘', '보라'];
+  const markHue = () => $('colorPick').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.h === playerHue()));
+  PLAYER_HUES.forEach((h, i) => { const b = document.createElement('button'); b.dataset.h = h; b.style.background = `hsl(${h},85%,55%)`; b.setAttribute('aria-label', '내 구체 색: ' + HUE_NAMES[i]); b.title = HUE_NAMES[i];
+    b.addEventListener('click', () => { try { localStorage.setItem(LS_PREFIX + 'hue', h); } catch (e) { /* 저장이 막힌 브라우저: 이번 판만 */ } markHue(); }); $('colorPick').appendChild(b); });
+  markHue();
   $('btnTitleGuide').addEventListener('click', () => Guide.open($('title'))); $('btnResGuide').addEventListener('click', () => Guide.open($('result')));
   $('btnTitleLab').addEventListener('click', () => openPanel());
   $('btnResume').addEventListener('click', resume);

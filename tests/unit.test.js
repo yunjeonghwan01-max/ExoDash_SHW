@@ -242,6 +242,12 @@ test('저장 키 분리: zivos.* 만 사용', () => {
   assert(keys.length > 0 && keys.every(k => k.startsWith('zivos.')), keys.join());
 });
 
+test('ZIVOs: 고른 구체 색 · 저장값이 이상하면 분홍 · AI는 같은 색을 쓰지 않는다', () => {
+  let g = make(); g.store['zivos.hue'] = '28'; let r = new g.Race(5); assert(r.player.hue === 28 && r.racers.every(x => x.isPlayer || x.hue !== 28));
+  g = make(); g.store['zivos.hue'] = 'x'; assert.strictEqual(new g.Race(5).player.hue, 322);
+  g = make(); assert.strictEqual(new g.Race(5).player.hue, 322);
+});
+
 test('장시간(10분) 시뮬레이션: 배열 크기 유한', () => {
   const g = base(); g.CFG.endless = true;
   const race = new g.Race(55); const p = race.player; p.brain = new g.AIBrain(g.mulberry32(2), 'aggro');
