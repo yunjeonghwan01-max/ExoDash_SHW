@@ -1,0 +1,557 @@
+diff --git a/lab/race-06/index.html b/lab/race-06/index.html
+index 24f221d..a40d20f 100644
+--- a/lab/race-06/index.html
++++ b/lab/race-06/index.html
+@@ -13,7 +13,7 @@
+ <link rel="preconnect" href="https://fonts.googleapis.com">
+ <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+ <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Bungee&display=swap" rel="stylesheet">
+-<link rel="stylesheet" href="lab.css?v=20261218-lab06d">
++<link rel="stylesheet" href="lab.css?v=20261218-lab06c-prism2">
+ </head>
+ <body>
+ <canvas id="game"></canvas>
+@@ -38,7 +38,7 @@
+     <div class="lab-tag">RACE LAB 06 <small>SPEED × RACE × CRASH</small></div>
+     <div class="howto">
+       <div id="howCtl"></div>
+-      <div><b>아이템 큐브</b> 두 개까지 보관 · <b>E</b>(큰 칸) 사용 · <b>Q</b>(작은 칸) 순서 바꾸기 · <span class="hl">상대도 쓴다!</span></div>
++      <div><b>프리즘 게이트</b> 빛을 통과해 획득 · 두 개까지 보관 · <b>E</b>(큰 칸) 사용 · <b>Q</b>(작은 칸) 순서 바꾸기 · <span class="hl">상대도 쓴다!</span></div>
+       <div><b>결승선마다 새로운 바이옴</b> · <span class="hl">코인</span>을 모으면 빨라지고 CRASH하면 빼앗는다</div>
+       <div><b>결승선을 TOP 5 안에 통과</b>하면 안전, 아니면 <span class="hl">하트 −1</span> · 하트가 0이면 탈락</div>
+       <div><b>⚡ 상태로 들이받으면</b> CRASH! 상대 내구도 −1 · 0이면 탈락</div>
+@@ -108,32 +108,32 @@
+ <div id="rotateHint" class="rotate-hint">📱↻ 가로 화면을 권장합니다 <small>(탭해서 닫기)</small></div>
+ 
+ <!-- Codex 배경 아트 (lab/world-art-v1/art/renderer.js 원본 그대로). 없어도 게임은 기본 배경으로 돌아간다 -->
+-<script src="art/renderer.js?v=20261218-lab06d"></script>
++<script src="art/renderer.js?v=20261218-lab06c-prism2"></script>
+ <!-- Codex 캐릭터 · 코인 아트 (lab/racer-art-v2 원본 그대로). 없거나 오류가 나면 기존 그림으로 돌아간다 -->
+-<script src="art/racer.js?v=20261218-lab06d"></script>
+-<script src="art/lab-bridge.js?v=20261218-lab06d"></script>
++<script src="art/racer.js?v=20261218-lab06c-prism2"></script>
++<script src="art/lab-bridge.js?v=20261218-lab06c-prism2"></script>
+ <!-- ?v= 는 캐시 무효화용. 코드를 바꾸면 BUILD 와 version.json 을 함께 올린다 -->
+-<script src="js/util.js?v=20261218-lab06d" data-build="20261218-lab06d"></script>
+-<script src="js/config.js?v=20261218-lab06d"></script>
+-<script src="js/track.js?v=20261218-lab06d"></script>
+-<script src="js/biome.js?v=20261218-lab06d"></script>
+-<script src="js/racer.js?v=20261218-lab06d"></script>
+-<script src="js/control.js?v=20261218-lab06d"></script>
+-<script src="js/ai.js?v=20261218-lab06d"></script>
+-<script src="js/brain.js?v=20261218-lab06d"></script>
+-<script src="js/stats.js?v=20261218-lab06d"></script>
+-<script src="js/items.js?v=20261218-lab06d"></script>
+-<script src="js/itemai.js?v=20261218-lab06d"></script>
+-<script src="js/coins.js?v=20261218-lab06d"></script>
+-<script src="js/race.js?v=20261218-lab06d"></script>
+-<script src="js/audio.js?v=20261218-lab06d"></script>
+-<script src="js/render.js?v=20261218-lab06d"></script>
+-<script src="js/fx.js?v=20261218-lab06d"></script>
+-<script src="js/itemfx.js?v=20261218-lab06d"></script>
+-<script src="js/biomefx.js?v=20261218-lab06d"></script>
+-<script src="js/hud.js?v=20261218-lab06d"></script>
+-<script src="js/final.js?v=20261218-lab06d"></script>
+-<script src="js/panel.js?v=20261218-lab06d"></script>
+-<script src="js/main.js?v=20261218-lab06d"></script>
++<script src="js/util.js?v=20261218-lab06c-prism2" data-build="20261218-lab06c-prism2"></script>
++<script src="js/config.js?v=20261218-lab06c-prism2"></script>
++<script src="js/track.js?v=20261218-lab06c-prism2"></script>
++<script src="js/biome.js?v=20261218-lab06c-prism2"></script>
++<script src="js/racer.js?v=20261218-lab06c-prism2"></script>
++<script src="js/control.js?v=20261218-lab06c-prism2"></script>
++<script src="js/ai.js?v=20261218-lab06c-prism2"></script>
++<script src="js/brain.js?v=20261218-lab06c-prism2"></script>
++<script src="js/stats.js?v=20261218-lab06c-prism2"></script>
++<script src="js/items.js?v=20261218-lab06c-prism2"></script>
++<script src="js/itemai.js?v=20261218-lab06c-prism2"></script>
++<script src="js/coins.js?v=20261218-lab06c-prism2"></script>
++<script src="js/race.js?v=20261218-lab06c-prism2"></script>
++<script src="js/audio.js?v=20261218-lab06c-prism2"></script>
++<script src="js/render.js?v=20261218-lab06c-prism2"></script>
++<script src="js/fx.js?v=20261218-lab06c-prism2"></script>
++<script src="js/itemfx.js?v=20261218-lab06c-prism2"></script>
++<script src="js/biomefx.js?v=20261218-lab06c-prism2"></script>
++<script src="js/hud.js?v=20261218-lab06c-prism2"></script>
++<script src="js/final.js?v=20261218-lab06c-prism2"></script>
++<script src="js/panel.js?v=20261218-lab06c-prism2"></script>
++<script src="js/main.js?v=20261218-lab06c-prism2"></script>
+ </body>
+ </html>
+diff --git a/lab/race-06/version.json b/lab/race-06/version.json
+index 9c4e683..702ff81 100644
+--- a/lab/race-06/version.json
++++ b/lab/race-06/version.json
+@@ -1 +1 @@
+-{"build":"20261218-lab06d"}
++{"build":"20261218-lab06c-prism2"}
+diff --git a/lab/race-06/README.md b/lab/race-06/README.md
+index 5479a67..2d1472e 100644
+--- a/lab/race-06/README.md
++++ b/lab/race-06/README.md
+@@ -32,10 +32,10 @@ LAB 01 ~ LAB 05는 비교용으로 그대로 남아 있고, 저장 데이터도
+ 
+ ## 캐릭터 · 코인 그래픽 (LAB 06)
+ `art/racer.js` · `art/lab-bridge.js`는 Codex 원본(`lab/racer-art-v2/`, 젤리처럼 땅을 밀며 달리는 움직임)을 그대로 복사한 것입니다. 새 버전은 두 파일만 바꾸면 됩니다.
+-파일이 없거나 오류를 내거나 `LAB › BIOME › 캐릭터 · 코인 그래픽 모듈`을 끄면 LAB 05 그림으로 돌아갑니다. 1등의 왕관과 꼴찌의 고양이 귀 · 꼬리 · 수염은 새 그림 위에도 그립니다(`js/render.js`). 새 그림에는 몸의 균열이 없습니다(내구도는 HUD와 이름표에 표시).
++파일이 없거나 오류를 내거나 `LAB › BIOME › 캐릭터 · 코인 그래픽 모듈`을 끄면 LAB 05 그림으로 돌아갑니다. 새 그림에는 왕관 · 귀 · 몸의 균열이 없습니다(내구도는 HUD와 이름표에 표시).
+ 
+ ## 순위 규칙 · 점프 추진 (lab06b)
+-- 결승선을 TOP 5 밖으로 넘으면 즉사 대신 **하트 −1**. 마지막 하트였다면 탈락. 잃은 직후 4초간은 CRASH · 몸싸움 · 공격 아이템에 맞지 않습니다(`하트 잃은 뒤 보호`). AI는 예전처럼 새 경쟁자로 교체됩니다. `LAB › RACE › 순위 밖이면 즉시 탈락`으로 예전 규칙을 켤 수 있습니다.
++- 결승선을 TOP 5 밖으로 넘으면 즉사 대신 **하트 −1**. 마지막 하트였다면 탈락. AI는 예전처럼 새 경쟁자로 교체됩니다. `LAB › RACE › 순위 밖이면 즉시 탈락`으로 예전 규칙을 켤 수 있습니다.
+ - 화산 · 저중력에서는 **직접 점프하면** 공중에서도 계속 가속합니다(`화산 점프 추진` 0.5배 · `저중력 점프 추진` 0.6배). 저절로 떠오른 비행은 그대로이고, 사람과 AI에게 똑같이 적용됩니다.
+ 
+ ## 바이옴 (LAB 05)
+@@ -60,7 +60,7 @@ CRASH에 이기면 상대 코인의 `15% + 속도차(km/h) × 0.1%`(20~40%)를,
+ 배치는 안내 구체를 실제 물리로 먼저 달리게 해서 그 궤적에 놓습니다 (`js/coins.js`).
+ 
+ ## AI 아이템 (LAB 04)
+-모든 AI가 트랙의 큐브를 지나며 아이템을 얻고, 플레이어와 **같은 함수**(`race.items.use`)로 씁니다. 큐브는 각자 따로 먹으므로 남이 먹어도 내 큐브는 그대로입니다.
++모든 AI가 프리즘 게이트를 통과하며 아이템을 얻고, 플레이어와 **같은 함수**(`race.items.use`)로 씁니다. 레이서별로 한 번씩 획득합니다. 먼저 통과한 레이서가 다른 레이서의 몫을 가져가지 않습니다.
+ 
+ | 아이템 프리셋 (`LAB › ITEM`) | 내용 |
+ |---|---|
+@@ -68,7 +68,7 @@ CRASH에 이기면 상대 코인의 `15% + 속도차(km/h) × 0.1%`(20~40%)를,
+ | BASIC | AI도 쓰지만 눈앞 상황만 판단. 균등 확률, 역할 전략 · 조합 없음 |
+ | STRATEGY | 기본값. 순위별 확률 · 역할 · 기억 · 조합 |
+ | BEGINNER | 공격 · 조합이 적고 AI의 반응이 느림 |
+-| CHAOS | 큐브 10초마다 + 적극적으로 사용 |
++| CHAOS | 게이트 10초마다 + 적극적으로 사용 |
+ 
+ - 확률: `items.js`의 `RANK_ODDS`(선두 / 생존권 / 생존 경계 / 탈락 경계 / 최하위권) × `ROLE_ODDS`(역할). 나에게도 같은 순위표가 적용됩니다.
+ - 판단: `itemai.js`. 이따금 상황을 보고(decide) → 손이 움직일 시간을 두고(queue) → 쓰기 직전에 다시 확인(valid)합니다. 공격은 화면에 보이는 예고로만 알아채고, 못 알아채기도 합니다.
+@@ -77,7 +77,7 @@ CRASH에 이기면 상대 코인의 `15% + 속도차(km/h) × 0.1%`(20~40%)를,
+ - `LAB › ITEM › AI 보관함`에서 AI마다 가진 아이템을 보고 바꿀 수 있습니다. `STATS`는 나와 AI를 나눠 집계합니다.
+ 
+ ## 아이템
+-큐브는 8초에 처음, 그 뒤 20초마다 가장 앞선 레이서의 앞쪽에 나옵니다. 높이와 상관없이 지나가기만 하면 먹습니다(두 칸이 가득 차 있으면 제외). 두 칸까지 보관하고 **E**(큰 칸)로 앞칸을 쓰고 **Q**(작은 칸)로 순서를 바꿉니다.
++게이트는 8초에 처음, 그 뒤 20초마다 가장 앞선 레이서의 앞쪽에 나옵니다. 높이와 상관없이 지나가기만 하면 먹습니다(두 칸이 가득 차 있으면 제외). 두 칸까지 보관하고 **E**(큰 칸)로 앞칸을 쓰고 **Q**(작은 칸)로 순서를 바꿉니다.
+ 
+ | 아이템 | 예고 | 효과 | 알아보는 모양 |
+ |---|---|---|---|
+@@ -89,7 +89,7 @@ CRASH에 이기면 상대 코인의 `15% + 속도차(km/h) × 0.1%`(20~40%)를,
+ 
+ - 아이템은 내구도를 절대 깎지 않습니다. CRASH를 당하면 예고 중이던 아이템은 취소되고 보관함에 남습니다.
+ - 규칙은 `js/items.js` 하나에 있습니다. 누가 쓰든 `race.items.use(레이서)`를 부르면 되고, 새 아이템은 `ITEMS` 표에 추가합니다. 그림과 소리는 `js/itemfx.js`, `js/audio.js`.
+-- 실험: 화면 아래 **테스트 바**(또는 숫자 1~5)로 바로 받기 · ∞ 무제한. `LAB › ITEM` 탭에서 앞칸/뒷칸 지정, 큐브 시각 · 주기 · 고정, 아이템별 예고 · 지속 · 강도, 초기화.
++- 실험: 화면 아래 **테스트 바**(또는 숫자 1~5)로 바로 받기 · ∞ 무제한. `LAB › ITEM` 탭에서 앞칸/뒷칸 지정, 게이트 시각 · 주기 · 고정, 아이템별 예고 · 지속 · 강도, 초기화.
+ 
+ ## 프리셋 (타이틀 · RACE 탭 · AI 탭)
+ | 이름 | 내용 |
+diff --git a/lab/race-06/js/items.js b/lab/race-06/js/items.js
+index 7d730a5..4f64831 100644
+--- a/lab/race-06/js/items.js
++++ b/lab/race-06/js/items.js
+@@ -18,7 +18,7 @@ const ITEMS = {
+ };
+ const ITEM_IDS = Object.keys(ITEMS);
+ const MISSILE_R = 22;           // 로켓 반지름. 바닥에 붙어 달리므로 약 45px만 떠도 피한다
+-const CUBE_R = 62;              // 큐브 획득 거리 (빠르게 지나가도 먹히도록 넉넉하게)
++const PRISM_HALO_R = 62; // 별빛이 닿는 구간에서도 기존 획득 타이밍을 유지한다.
+ const BAG_MAX = 2;
+ // 큐브 확률 (니트로 / 버블 / 미사일 / 소리폭탄 / 은신). 순위 확률 × 역할 선호 → 합이 100%가 되게 나눈다
+ const RANK_ODDS = { LEAD: [10, 25, 0, 50, 15], SAFE: [20, 25, 20, 20, 15], CUT: [20, 25, 20, 20, 15], OUT: [30, 10, 30, 10, 20], TAIL: [40, 5, 25, 5, 25] };
+@@ -211,7 +211,8 @@ class ItemSystem {
+     for (const g of this.groups) for (const c of g.list) for (const r of race.racers) {
+       if (!r.alive || c.taken.has(r.id) || !this.canCollect(r) || r.bag.length >= BAG_MAX) continue;
+       // 높이는 보지 않는다: 바닥 · 점프 · 높은 공중, 어떤 길로 지나가도 먹는다
+-      if (!(r.x0 < c.x && r.x >= c.x) && segDist2(c.x, c.y, r.x0, r.y0, r.x, r.y) > (CUBE_R + R) ** 2) continue;
++      const crossed = r.x0 < c.x && r.x >= c.x;
++      if (!crossed && segDist2(c.x, c.y, r.x0, r.y0, r.x, r.y) > (PRISM_HALO_R + R) ** 2) continue;
+       c.taken.add(r.id);
+       this.give(r, this.pickItem(r)); Bus.emit('cubeTake', r, c);
+     }
+@@ -230,7 +231,7 @@ class ItemSystem {
+       if (W0.pads.some(d => d.x2 > x - 1300 && d.x1 < x + 300)) s += 2;
+       s += k * 0.02; if (s < bs) { bs = s; best = x; }
+     }
+-    // 바닥과 점프 높이에 번갈아 배치. 간격은 점프 한 번의 정점에 맞춘다
++    // 세로선 전체에서 획득 가능. 후광 높이만 번갈아 바꾼다.
+     const g = G * 1.3, up = CFG.manualJump ? Math.min(260, CFG.jumpPower ** 2 / (2 * g)) : 0, gap = clamp(v * CFG.jumpPower / g, 320, 1100);
+     const list = [];
+     for (let i = 0; i < CFG.cubeCount; i++) { const cx = best + i * gap; list.push({ x: cx, y: T.heightAt(cx) - 48 - (i % 2 ? up : 0), taken: new Set() }); }
+diff --git a/lab/race-06/js/render.js b/lab/race-06/js/render.js
+index 2b38028..5228d79 100644
+--- a/lab/race-06/js/render.js
++++ b/lab/race-06/js/render.js
+@@ -181,53 +181,83 @@ function drawTerrain(T, vb, hue, world) {          // world: 바이옴이 켜져
+   for (let k = p0; k <= p1; k++) {
+     const x = k * ps;
+     if (Math.abs(T.slopeAt(x)) > 1.5) continue;
++    if (world.pads.some(pd => x >= pd.x1 - 12 && x <= pd.x2 + 12 && (pd.type !== 'slow' || CFG.gimCity))) continue;
+     const y = T.heightAt(x), c = k % 2 ? '#ffffff' : '#ffd84a';
+     ctx.strokeStyle = c; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x, y - 2); ctx.lineTo(x, y - 40); ctx.stroke();
+     ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y - 44, 7, 0, TAU); ctx.fill();
+   }
+ }
+-// 발판: 멀리서도 보이게 높이 세운다. 색뿐 아니라 화살표 방향 · 표지판으로도 구분된다
++// The top rail stays on the collision surface. Direction runs through the track.
+ const PAD_LOOK = {
+-  speed: { col: '#00d9ff', arrow: '#ffffff', glow: '0,217,255', label: '▶▶ BOOST', dir: 1 },
+-  slow: { col: '#ff1430', arrow: '#ffe600', glow: '255,20,48', label: '◀ SLOW', dir: -1 },
+-  jump: { col: '#ff2bd6', arrow: '#ffffff', glow: '255,43,214', label: 'JUMP', dir: 0 },
++  speed: ['#073875', '#008bd9', '#28ffec', 1],
++  slow:  ['#691338', '#ed264c', '#ff9160', -1],
++  jump:  ['#54219c', '#d639d9', '#ff9aea', 0],
+ };
+ function drawPads(world, vb, playerId) {
+-  const T = world.terrain, INK = '#12042a';
++  const T = world.terrain, t = View.time;
+   for (const pd of world.pads) {
+-    if (pd.x2 < vb.l - 260 || pd.x1 > vb.r + 260) continue;
+-    if (pd.type === 'slow' && !CFG.gimCity) continue;
+-    const L = PAD_LOOK[pd.type], used = pd.used.has(playerId), a = used ? 0.4 : 1, up = 120;
+-    const edge = (off, rev) => { const N = Math.max(1, Math.ceil((pd.x2 - pd.x1) / STEP)); for (let i = 0; i <= N; i++) { const x = lerp(pd.x1, pd.x2, (rev ? N - i : i) / N); ctx.lineTo(x, T.heightAt(x) - off); } };
+-    ctx.save(); ctx.globalAlpha = a; ctx.lineCap = ctx.lineJoin = 'round';
+-    // 위로 솟는 빛의 벽
+-    const yt = Math.min(T.heightAt(pd.x1), T.heightAt(pd.x2)), yb = Math.max(T.heightAt(pd.x1), T.heightAt(pd.x2)), g = ctx.createLinearGradient(0, yb, 0, yt - up);
+-    g.addColorStop(0, `rgba(${L.glow},0.75)`); g.addColorStop(1, `rgba(${L.glow},0)`);
+-    ctx.fillStyle = g; ctx.beginPath(); edge(up); edge(0, true); ctx.fill();
+-    // 두꺼운 판
+-    ctx.beginPath(); edge(22); edge(-10, true); ctx.closePath(); ctx.strokeStyle = INK; ctx.lineWidth = 10; ctx.stroke(); ctx.fillStyle = L.col; ctx.fill();
+-    ctx.beginPath(); edge(19); ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; ctx.stroke();
+-    // 큰 화살표 (감속은 거꾸로 흐른다)
+-    const gap = 90, sh = L.dir * ((View.time * (L.dir > 0 ? 300 : 90)) % gap);
+-    ctx.beginPath();
+-    for (let x = pd.x1 + 45 + sh; x < pd.x2 - 14; x += gap) {
+-      if (x < pd.x1 + 18) continue;
+-      const y = T.heightAt(x) - 58, s = T.slopeAt(x) * 20, d = (L.dir || 0) * 20;
+-      if (L.dir) { ctx.moveTo(x - d, y - 28 - s * L.dir); ctx.lineTo(x + d, y + s * L.dir); ctx.lineTo(x - d, y + 28 - s * L.dir); }
+-      else { ctx.moveTo(x - 24, y + 16); ctx.lineTo(x, y - 16); ctx.lineTo(x + 24, y + 16); }
++    const {x1:a, x2:b, type} = pd;
++    if (b < vb.l - 40 || a > vb.r + 240 || (type === 'slow' && !CFG.gimCity)) continue;
++    const [ink, mid, light, dir] = PAD_LOOK[type];
++    const used = pd.used.has(playerId), width = b-a;
++    const depth = 56, count = Math.max(2, Math.round(width / 53));
++    const N = Math.ceil(width / STEP);
++    const rail = new Path2D();
++    for (let i=0; i<=N; i++) {
++      const x = a + width*i/N;
++      rail.lineTo(x, T.heightAt(x));
+     }
+-    ctx.strokeStyle = INK; ctx.lineWidth = 24; ctx.stroke(); ctx.strokeStyle = L.arrow; ctx.lineWidth = 13; ctx.stroke();
+-    // 표지판
+-    const sx = (pd.x1 + pd.x2) / 2, sy = T.heightAt(sx) - 182 + Math.sin(View.time * 6) * 5;
+-    ctx.font = `34px ${F_NUM}`; ctx.textAlign = 'center'; const w = ctx.measureText(L.label).width + 36;
+-    ctx.fillStyle = L.col; ctx.strokeStyle = INK; ctx.lineWidth = 8; rrect(sx - w / 2, sy - 36, w, 50, 14); ctx.stroke(); ctx.fill();
+-    ctx.lineWidth = 7; ctx.strokeText(L.label, sx, sy); ctx.fillStyle = L.arrow; ctx.fillText(L.label, sx, sy);
+-    // 감속 발판 앞: 여기서 뛰면 넘는다
+-    if (pd.type === 'slow' && !used && CFG.manualJump) {
+-      const jx = pd.x1 - 170, jy = T.heightAt(jx), b = Math.abs(Math.sin(View.time * 5)) * 16;
+-      ctx.beginPath(); ctx.moveTo(jx, jy - 26 - b); ctx.lineTo(jx, jy - 92 - b); ctx.moveTo(jx - 26, jy - 66 - b); ctx.lineTo(jx, jy - 94 - b); ctx.lineTo(jx + 26, jy - 66 - b);
+-      ctx.strokeStyle = INK; ctx.lineWidth = 22; ctx.stroke(); ctx.strokeStyle = '#3dff7a'; ctx.lineWidth = 12; ctx.stroke();
+-      ctx.font = `30px ${F_KR}`; ctx.strokeStyle = INK; ctx.lineWidth = 8; ctx.strokeText('점프!', jx, jy - 118 - b); ctx.fillStyle = '#3dff7a'; ctx.fillText('점프!', jx, jy - 118 - b);
++    const panel = new Path2D(rail);
++    for (let i=N; i>=0; i--) {
++      const x = a + width*i/N;
++      panel.lineTo(x, T.heightAt(x) + depth - (i===0 || i===N ? 10 : 0));
++    }
++    panel.closePath();
++    ctx.save();
++    ctx.lineJoin = ctx.lineCap = 'round';
++    const strength = used ? .38 : 1;
++    ctx.globalAlpha = strength;
++    ctx.strokeStyle = ink; ctx.lineWidth = 9; ctx.stroke(panel);
++    const g = ctx.createLinearGradient(a,0,b,0);
++    g.addColorStop(0,dir<0 ? mid : ink); g.addColorStop(.5,mid); g.addColorStop(1,dir>0 ? mid : ink);
++    ctx.fillStyle = g; ctx.fill(panel);
++    ctx.save(); ctx.clip(panel);
++    ctx.translate(0,depth-3); ctx.strokeStyle=light; ctx.lineWidth=5; ctx.stroke(rail);
++    ctx.restore();
++    for (let i=0; i<count; i++) {
++      const x=a+width*(i+.5)/count, y=T.heightAt(x);
++      const pulse=used ? 0 : (.5+.5*Math.cos(t*(dir<0?6:10)-i*dir*1.18))**3;
++      ctx.save();
++      ctx.translate(x,y+28);ctx.transform(1,T.slopeAt(x),0,1,0,0);
++      if (!dir) { ctx.translate(0,-4*pulse); ctx.rotate(-Math.PI/2); }
++      else ctx.scale(dir,1);
++      ctx.beginPath();
++      ctx.moveTo(-16,-16); ctx.lineTo(1,-16); ctx.lineTo(17,0);
++      ctx.lineTo(1,16); ctx.lineTo(-16,16); ctx.lineTo(-1,0); ctx.closePath();
++      ctx.fillStyle=dir<0?'#ffce89':light;ctx.fill();
++      ctx.globalAlpha=strength*(.26+.74*pulse);ctx.fillStyle='#fff';ctx.fill();
++      ctx.restore();
++    }
++    ctx.strokeStyle=light;ctx.lineWidth=13;ctx.stroke(rail);
++    ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.stroke(rail);
++    if (!used) {
++      // Short wisps touch the road without covering racers.
++      ctx.strokeStyle=light; ctx.lineWidth=4;
++      for(let i=0;i<5;i++){
++        const u=(t*(dir<0?.93:1.55)+i*.2)%1;
++        const x=a+18+(width-36)*(dir<0?1-u:u);
++        const y=T.heightAt(x)-12-(i%3)*7-(dir?0:u*43);
++        ctx.globalAlpha=.83*Math.sin(Math.PI*u);
++        ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-dir*18,y+(dir?-T.slopeAt(x)*dir*18:10));ctx.stroke();
++      }
++    }
++    if (dir<0 && !used && CFG.manualJump) {
++      const x=a-170;
++      ctx.translate(x,T.heightAt(x)-45-6*Math.sin(t*5));
++      ctx.globalAlpha=1;ctx.beginPath();
++      for(const y of [0,-21]){ctx.moveTo(-21,y);ctx.lineTo(0,y-16);ctx.lineTo(21,y)}
++      ctx.strokeStyle='#662343';ctx.lineWidth=14;ctx.stroke();
++      ctx.strokeStyle='#fff2a7';ctx.lineWidth=7;ctx.stroke();
+     }
+     ctx.restore();
+   }
+@@ -388,7 +418,7 @@ function updateHats(race) {
+   }
+ }
+ function hatScale() { return clamp(0.75 / View.eff(), 1, 1.15); }
+-function hatH(r) { return r.alive && (r === Hat.crown || r === Hat.ears) ? 28 * hatScale() : 0; }
++function hatH(r) { return !RAon() && r.alive && (r === Hat.crown || r === Hat.ears) ? 28 * hatScale() : 0; }
+ // 고양이: 귀와 꼬리는 몸통 뒤(몸에서 자라난 것처럼), 수염은 몸통 앞
+ function drawCatBack(r, cx, cy, rr) {
+   if (r !== Hat.ears || !hatH(r)) return;
+@@ -474,8 +504,8 @@ function drawRacer(r, race, focus, visible) {
+   }
+   ctx.globalCompositeOperation = 'source-over';
+   const z = race.zoneOf(r);
+-  drawCatBack(r, cx, cy, rr);
+   if (!RAon() || !RA.body(ctx, r, rr, path, vis.lift, visible, { biome: z ? z.biome : 'ORIGINAL', terrain: T })) {
++  drawCatBack(r, cx, cy, rr);
+   // 몸통 (셀 셰이딩)
+   const flash = r.hitFlash;
+   ctx.fillStyle = flash > 0 ? `hsl(${hue},40%,${34 + 50 * flash}%)` : `hsl(${hue},85%,34%)`; ctx.fill(path);
+@@ -504,8 +534,8 @@ function drawRacer(r, race, focus, visible) {
+   ctx.lineJoin = 'round';
+   if (r.isPlayer) { ctx.lineWidth = 9; ctx.strokeStyle = '#ffffff'; ctx.stroke(path); ctx.lineWidth = 3.5; ctx.strokeStyle = '#1a0630'; ctx.stroke(path); }
+   else { ctx.lineWidth = 4; ctx.strokeStyle = `hsl(${hue},80%,18%)`; ctx.stroke(path); }
+-  }
+   drawHat(r, cx, cy, rr);
++  }
+   // 무적/보호 실드
+   if ((r.invT > 0 || r.ghostT > 0) && r.alive) {
+     ctx.globalCompositeOperation = 'lighter';
+@@ -669,7 +699,7 @@ function renderWorld(race) {
+   drawCubes(race, vb);
+   drawCoins(race, vb);
+   // 그리기 순서: 탈선(뒤 레인) → 다른 레이서 → 플레이어 (어떤 상황에서도 맨 위)
+-  updateHats(race);
++  if (!RAon()) updateHats(race);
+   const vis = race.racers.filter(r => r.x > vb.l - 200 && r.x < vb.r + 200);
+   vis.sort((a, b) => (a.isPlayer - b.isPlayer) || ((b.state === 'derail') - (a.state === 'derail')));
+   for (const r of vis) drawTrail(r);
+diff --git a/lab/race-06/js/itemfx.js b/lab/race-06/js/itemfx.js
+index bd494c8..defaa96 100644
+--- a/lab/race-06/js/itemfx.js
++++ b/lab/race-06/js/itemfx.js
+@@ -88,30 +88,64 @@ function itemIconURL(id) {
+ const itemTagH = r => r.cast && r.alive ? (r.cast.id === 'sound' ? 72 : 46) * itemZs() : r.fx.bubble ? 26 : 0;
+ const itemZs = (lo = 1, hi = 1.8) => clamp(0.75 / View.eff(), lo, hi);   // 축소된 화면에서도 알아볼 크기
+ 
+-// ---------------- 큐브 ----------------
++// Prism gate. Its x coordinate is the pickup plane, even above the track.
++const PRISM = ['#ff579a','#ff9657','#fff06b','#55ffbc','#38edff','#7773ff','#e77aff'];
++function prismStar(x,y,w,h,col) {
++  ctx.beginPath();ctx.moveTo(x,y-h);
++  ctx.quadraticCurveTo(x+w*.08,y-h*.08,x+w,y);
++  ctx.quadraticCurveTo(x+w*.08,y+h*.08,x,y+h);
++  ctx.quadraticCurveTo(x-w*.08,y+h*.08,x-w,y);
++  ctx.quadraticCurveTo(x-w*.08,y-h*.08,x,y-h);
++  ctx.fillStyle=col;ctx.fill();
++}
+ function drawCubes(race, vb) {
+-  const T = race.world.terrain, t = View.time, p = race.player;
+-  for (const g of race.items.groups) for (const c of g.list) {
+-    if (c.x < vb.l - 150 || c.x > vb.r + 150 || c.taken.has(p.id)) continue;
+-    const full = p.bag.length >= BAG_MAX, k = itemZs(1.1, 1.55), s = 34 * k, gy = T.heightAt(c.x), y = c.y - 4 + Math.sin(t * 4 + c.x) * 5;
+-    ctx.save(); ctx.globalAlpha = full ? 0.35 : 1;
+-    // 빛기둥: 빠르게 달려도 멀리서 보인다
+-    const bg = ctx.createLinearGradient(0, gy, 0, gy - 620); bg.addColorStop(0, 'rgba(255,226,90,0.55)'); bg.addColorStop(1, 'rgba(255,120,220,0)');
+-    ctx.fillStyle = bg; ctx.beginPath(); ctx.moveTo(c.x - s * 1.15, gy); ctx.lineTo(c.x - s * 0.8, gy - 620); ctx.lineTo(c.x + s * 0.8, gy - 620); ctx.lineTo(c.x + s * 1.15, gy); ctx.closePath(); ctx.fill();
+-    ctx.strokeStyle = '#ffe25a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(c.x, gy - 3, s * (1.1 + 0.12 * Math.sin(t * 6)), 10, Math.atan(T.slopeAt(c.x)), 0, TAU); ctx.stroke();
+-    // 수직축으로 도는 상자
+-    const ph = (t * 1.7 + c.x) % (Math.PI / 2), hue = (t * 70 + c.x) % 360, tilt = s * 0.3;
+-    const pt = i => { const a = ph + i * Math.PI / 2; return [c.x + Math.cos(a) * s * 1.18, Math.sin(a) * tilt]; };
+-    ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 5;
+-    for (let i = 0; i < 4; i++) {                    // 앞을 보는 면만
+-      if (Math.sin(ph + Math.PI / 4 + i * Math.PI / 2) < 0.02) continue;
+-      const [bx, by] = pt(i), [ax, ay] = pt(i + 1), L = 46 + 16 * Math.abs(Math.sin(ph + i * Math.PI / 2 + Math.PI / 4));
+-      ctx.beginPath(); ctx.moveTo(ax, y - s * 0.8 + ay); ctx.lineTo(bx, y - s * 0.8 + by); ctx.lineTo(bx, y + s * 0.8 + by); ctx.lineTo(ax, y + s * 0.8 + ay); ctx.closePath();
+-      ctx.fillStyle = `hsl(${(hue + i * 70) % 360},95%,${L}%)`; ctx.fill(); ctx.stroke();
+-      ctx.save(); ctx.transform((bx - ax) / (s * 1.67), (by - ay) / (s * 1.67), 0, 1, (ax + bx) / 2, y + (ay + by) / 2);
+-      ctx.font = `${s * 1.35}px ${F_NUM}`; ctx.textAlign = 'center'; ctx.lineWidth = s * 0.22; ctx.strokeStyle = INK; ctx.strokeText('?', 0, s * 0.48); ctx.fillStyle = '#fff'; ctx.fillText('?', 0, s * 0.48); ctx.restore();
++  const T=race.world.terrain, t=View.time, p=race.player;
++  const k=itemZs(1,1.55), alpha=p.bag.length>=BAG_MAX?.39:1;
++  for(const group of race.items.groups) for(const gate of group.list){
++    const x=gate.x;
++    if(x<vb.l-140 || x>vb.r+140 || gate.taken.has(p.id)) continue;
++    const ground=T.heightAt(x), top=vb.t-60, bottom=Math.min(vb.b+70,ground);
++    if(bottom<=top)continue;
++    const phase=t*2.4+x*.015, w=(26+2*Math.sin(phase))*k;
++    const rainbow=ctx.createLinearGradient(x-w,0,x+w,0);
++    PRISM.forEach((col,i)=>rainbow.addColorStop(i/6,col));
++    const aura=ctx.createLinearGradient(x-w*4,0,x+w*4,0);
++    aura.addColorStop(0,'#ff89ce00'); aura.addColorStop(.35,'#ffcee5c2');
++    aura.addColorStop(.5,'#fffcecdd'); aura.addColorStop(.68,'#baffffd0');aura.addColorStop(1,'#9069ff00');
++    ctx.save();ctx.globalAlpha=alpha;
++    ctx.fillStyle=aura;ctx.fillRect(x-4*w,top,8*w,bottom-top);
++    ctx.fillStyle=rainbow;ctx.fillRect(x-w,top,w*2,bottom-top);
++    const core=ctx.createLinearGradient(x-w,0,x+w,0);
++    core.addColorStop(0,'#ffffff00');core.addColorStop(.35,'#fffff69c');
++    core.addColorStop(.5,'#ffffff');core.addColorStop(.65,'#ffffff9c');core.addColorStop(1,'#ffffff00');
++    ctx.fillStyle=core;ctx.fillRect(x-w,top,w*2,bottom-top);
++    ctx.fillStyle='#fff';ctx.fillRect(x-5*k,top,10*k,bottom-top);
++    ctx.fillStyle='#ffffffda';
++    for(const side of [-1,1])ctx.fillRect(x+side*w*1.47,top,1.6*k,bottom-top);
++    // Particles use world-anchored rows, so the camera doesn't drag stars along.
++    const pitch=84*k, drift=t*67;
++    for(let i=Math.floor((top+drift)/pitch);i<=(bottom+drift)/pitch;i++){
++      const y=i*pitch-drift, a=phase+i*13.73, s=(.55+.45*Math.sin(a))*k;
++      const X=x+(i%2?1:-1)*w*(1.53+.7*Math.sin(a*.62));
++      ctx.globalAlpha=alpha*Math.min(1,(bottom-y)/42);
++      prismStar(X,y,s*11,s*20,'#fffef6');
++      prismStar(2*x-X,y-24,s*4,s*8,PRISM[Math.abs(i)%7]);
++    }
++    ctx.globalAlpha=alpha;
++    if(ground<=bottom){
++      ctx.save();ctx.translate(x,ground-3);ctx.rotate(Math.atan(T.slopeAt(x)));
++      ctx.beginPath();ctx.ellipse(0,0,49*k,9*k,0,0,TAU);
++      ctx.strokeStyle='#fff';ctx.lineWidth=5*k;ctx.stroke();ctx.restore();
+     }
+-    ctx.beginPath(); for (let i = 0; i < 4; i++) { const [qx, qy] = pt(i); ctx.lineTo(qx, y - s * 0.8 + qy); } ctx.closePath(); ctx.fillStyle = `hsl(${(hue + 35) % 360},100%,82%)`; ctx.fill(); ctx.stroke();
++    const y=Math.max(top+112*k,Math.min(gate.y,ground-68*k,bottom-117*k))+Math.sin(phase)*7*k;
++    const halo=ctx.createRadialGradient(x,y,0,x,y,81*k);
++    halo.addColorStop(0,'#fffffff0');halo.addColorStop(1,'#fff4ec00');
++    ctx.fillStyle=halo;ctx.fillRect(x-81*k,y-81*k,162*k,162*k);
++    ctx.save();ctx.translate(x,y);ctx.scale(k,k);
++    ctx.beginPath();ctx.ellipse(0,0,54,13,-.23+.12*Math.sin(phase),0,TAU);
++    ctx.lineWidth=2.4;ctx.strokeStyle='#fff';ctx.stroke();ctx.restore();
++    prismStar(x,y,45*k,83*k,rainbow);prismStar(x,y,33*k,64*k,'#fff');
++    prismStar(x,y,8*k,21*k,'#8766ff');
+     ctx.restore();
+   }
+ }
+@@ -285,9 +319,12 @@ function updateItemFX(race, dt) {
+ 
+ // ---------------- 사건 → 연출 · 소리 ----------------
+ const itemVol = r => r.isPlayer ? 1 : vol(r.x, r.y);
+-Bus.on('cubes', () => { pop('? 아이템 큐브!', '#ffe25a', 30); sfx('cube'); });
+-Bus.on('cubeTake', (r, c) => { if (!r.isPlayer && !View.visible(c.x, c.y, 100)) return; burst(c.x, c.y, 22, { min: 200, max: 800, type: 'shard', size: 10, life: 0.7, cols: NOTE_COLS, vx: r.vx * 0.6, g: 700 }); wave(c.x, c.y, '#ffe25a', 900, 10); if (c.y - r.y > 150) wave(r.x, r.y, '#ffe25a', 900, 10); // 높이 지나가도 먹었다는 게 보이게
+-  });
++Bus.on('cubes', () => { pop('프리즘 게이트', '#a2faff', 30); sfx('cube'); });
++Bus.on('cubeTake', (r, c) => {
++  if (!r.isPlayer && !View.visible(c.x, r.y, 100)) return;
++  burst(c.x, r.y, r.isPlayer ? 18 : 6, { min: 150, max: 620, type: 'shard', size: 9, life: .43, cols: PRISM, vx: r.vx * .55, g: 400 });
++  if (r.isPlayer) wave(c.x, r.y, '#dcffff', 620, 6);
++});
+ Bus.on('itemGet', (r, id) => { if (r.isPlayer) { pop(ITEMS[id].label + ' 획득', ITEMS[id].color, 30); sfx('itemGet'); } });
+ Bus.on('itemSwap', r => { if (r.isPlayer) sfx('itemSwap'); });
+ Bus.on('itemCancel', r => { if (r.isPlayer) pop('시전 취소!', '#ff9aac', 28); sfx('itemCancel', itemVol(r)); });
+@@ -396,10 +433,10 @@ function drawItemHUD(race, fs) {
+   }
+   drawItemWarn(race, fs);
+   const c = p.alive && race.items.nextCube(p); if (!c) return;
+-  const s = View.toScreen(c.x, c.y); if (s.x < W - 30) return;
++  const s = View.toScreen(c.x, p.y); if (s.x < W - 30) return;
+   const x = W * 0.72, y = H * 0.4, q = 15 + Math.sin(View.time * 8) * 2;
+-  ctx.fillStyle = `hsl(${(View.time * 90) % 360},95%,60%)`; ctx.strokeStyle = INK; ctx.lineWidth = 4; rrect(x - q, y - q, q * 2, q * 2, 6); ctx.fill(); ctx.stroke();
+-  ctx.textAlign = 'center'; ctx.font = `${q * 1.4}px ${F_NUM}`; outlined('?', x, y + q * 0.5, '#fff', 4);
++  prismStar(x,y,q*1.2,q*1.64,'#593399'); prismStar(x,y,q*.91,q*1.35,'#9bffff');
++  prismStar(x,y,q*.56,q,'#fff');ctx.textAlign='center';
+   ctx.font = `${fs * 0.36}px ${F_NUM}`; outlined(Math.round((c.x - p.x) / PX_PER_M) + 'm ▶', x, y + q + fs * 0.42, '#ffe25a', 4);
+ }
+ LAB.IFX = IFX;
+diff --git a/lab/race-06/js/main.js b/lab/race-06/js/main.js
+index 7a25bcb..eb7c655 100644
+--- a/lab/race-06/js/main.js
++++ b/lab/race-06/js/main.js
+@@ -62,7 +62,7 @@
+       `몸싸움: ${c.body ? 'ON' : 'OFF'} (밀기 ${c.bodyPush} · 넘기 ${c.bodyLift} · 속도유지 ${c.bodyKeep}) · 슬립스트림 ${c.slip ? 'ON ' + c.slipStr + '/' + c.slipDist + 'm' : 'OFF'}`,
+       `몸싸움 결과: 전체 ${s.body ? s.body.bumps : 0}회 · 나 ${s.body ? s.body.playerBumps : 0}회 (타고넘기 ${s.body ? s.body.playerPops : 0}, 최대 ${s.body ? s.body.maxBumpKmh : 0}km/h) · 근접통과 ${s.body ? s.body.nearMiss : 0} · 슬립 ${s.body ? s.body.slipPct : 0}%`,
+       `접촉 ${s.contacts && s.contacts.all}(나 ${s.contacts && s.contacts.player}) · CRASH 승 ${s.crash && s.crash.win}/패 ${s.crash && s.crash.lose} · 연속피격 ${s.crash && s.crash.chainHits} · 파괴(전체) ${s.crash && s.crash.breaksAll} · 피격 후 손실 ${s.avgLossAfterCrashM}m · 순위하락 ${s.avgRankDropAfterCrash}`,
+-      s.item ? `아이템: ${c.items ? 'ON' : 'OFF'} (첫 큐브 ${c.cubeFirst}s · 주기 ${c.cubeEvery}s${c.itemInf ? ' · 무제한' : ''}) · 큐브 ${s.item.cubes} · 사용 ${Object.entries(s.item.used).map(([k, n]) => ITEMS[k].label + n).join(' ') || '-'} · 명중 미사일 ${s.item.hits.missile}/소리 ${s.item.hits.sound} · 방어 ${s.item.blocks} · CRASH 연계 니트로 ${s.item.crashWith.nitro}/미사일 ${s.item.crashWith.missile}/은신 ${s.item.crashWith.stealth}` : '',
++      s.item ? `아이템: ${c.items ? 'ON' : 'OFF'} (첫 게이트 ${c.cubeFirst}s · 주기 ${c.cubeEvery}s${c.itemInf ? ' · 무제한' : ''}) · 게이트 ${s.item.cubes} · 사용 ${Object.entries(s.item.used).map(([k, n]) => ITEMS[k].label + n).join(' ') || '-'} · 명중 미사일 ${s.item.hits.missile}/소리 ${s.item.hits.sound} · 방어 ${s.item.blocks} · CRASH 연계 니트로 ${s.item.crashWith.nitro}/미사일 ${s.item.crashWith.missile}/은신 ${s.item.crashWith.stealth}` : '',
+       `AI 아이템: 프리셋 ${rec.itemPreset} · 획득 ${c.aiCollect ? 'ON' : 'OFF'} 사용 ${c.aiUse ? 'ON' : 'OFF'} · 순위확률 ${c.rankOdds ? 'ON' : 'OFF'} 역할가중치 ${c.roleOdds ? 'ON' : 'OFF'} 역할전략 ${c.itemRoles ? 'ON' : 'OFF'} · 적극성 ×${c.itemAct} 공격 ×${c.itemAtk} 연계 ×${c.itemCombo} 반응 ×${c.itemReact} 집중제한 ${c.itemFocus}`,
+       s.coin ? `코인: ${c.coins ? 'ON' : 'OFF'} (최대 +${Math.round(c.coinBonus * 100)}% · 밀도 ×${c.coinDensity} · 자석 ${c.coinMag}px) · 보유 ${s.coin.held} · 누적 ${s.coin.got} · 약탈 ${s.coin.stole} · 잃음 ${s.coin.lost} · 라운드별 [${s.coin.byRound}] · AI 평균 보유 ${s.coin.aiHeldAvg}` : '',
+       `바이옴: ${c.biomes ? biomeLines(s).join(' | ') || '-' : 'OFF'}`,
+diff --git a/lab/race-06/js/config.js b/lab/race-06/js/config.js
+index b710a27..0de5a31 100644
+--- a/lab/race-06/js/config.js
++++ b/lab/race-06/js/config.js
+@@ -10,22 +10,21 @@ const CFG_SCHEMA = [
+   { tab: 'RACE', key: 'roundLen', type: 'range', min: 600, max: 5000, step: 50, def: 1900, unit: 'm', apply: 'next', label: '라운드 길이', desc: '결승선 사이 거리. 아직 만들어지지 않은 결승선부터 적용 (약 300m 앞까지는 이미 생성됨).' },
+   { tab: 'RACE', key: 'surviveRank', type: 'range', min: 1, max: 15, step: 1, def: 5, apply: 'live', label: '생존 가능 순위', desc: '결승선을 이 순위 안에 통과하면 안전. 이 인원이 통과하는 순간 나머지는 순위 밖 (나는 하트 −1, AI는 새 경쟁자로 교체).' },
+   { tab: 'RACE', key: 'rankOut', type: 'bool', def: false, apply: 'live', label: '순위 밖이면 즉시 탈락', desc: 'OFF(기본): 순위 밖으로 들어오면 하트 1개를 잃고 계속 달린다. 마지막 하트였다면 탈락. ON: 예전 규칙.' },
+-  { tab: 'RACE', key: 'rankSafe', type: 'range', min: 0, max: 8, step: 0.5, def: 4, unit: 's', apply: 'live', label: '하트 잃은 뒤 보호', desc: '순위 밖으로 하트를 잃은 직후 이 시간 동안 CRASH · 몸싸움 · 공격 아이템에 맞지 않는다 (나도 들이받지 못한다). 0 = 없음.' },
+   { tab: 'RACE', key: 'rankElim', adv: true, type: 'bool', def: true, apply: 'live', label: '순위 벌칙 (플레이어)', desc: 'OFF: 플레이어는 결승선 순위로 하트를 잃거나 탈락하지 않는다. AI 탈락·보충은 그대로.' },
+   { tab: 'RACE', key: 'endless', adv: true, type: 'bool', def: false, apply: 'live', label: '무한 생존 테스트', desc: '플레이어는 순위·CRASH 어떤 이유로도 탈락하지 않는다 (내구도 1에서 멈춤). 장시간 관찰용.' },
+ 
+   // ---------------- ITEM ---------------- item: 패널에서 아이템별로 묶는 표시 / ai: 'AI 아이템' 묶음 (아이템 프리셋이 바꾸는 값)
+-  { tab: 'ITEM', key: 'items', type: 'bool', def: true, apply: 'live', label: '아이템 시스템', desc: 'OFF면 큐브와 아이템이 사라지고 LAB 02와 같은 레이스가 된다.' },
++  { tab: 'ITEM', key: 'items', type: 'bool', def: true, apply: 'live', label: '아이템 시스템', desc: 'OFF면 게이트와 아이템이 사라지고 LAB 02와 같은 레이스가 된다.' },
+   { tab: 'ITEM', key: 'itemInf', type: 'bool', def: false, apply: 'live', label: '무제한 사용', desc: '쓴 아이템이 사라지지 않고 뒷칸으로 돌아간다. E를 두 번 누르면 조합, 계속 누르면 반복. 재시작해도 유지.' },
+   { tab: 'ITEM', key: 'itemBar', type: 'bool', def: true, apply: 'live', label: '화면 테스트 바', desc: '주행 중 화면 아래에서 원하는 아이템을 바로 받는 버튼 줄 (키보드 1~5). 전시할 때는 OFF.' },
+-  { tab: 'ITEM', key: 'cubeFirst', type: 'range', min: 0, max: 60, step: 1, def: 8, unit: 's', apply: 'live', label: '첫 큐브 시각', desc: '출발 후 첫 큐브가 나오는 시간.' },
+-  { tab: 'ITEM', key: 'cubeEvery', type: 'range', min: 3, max: 120, step: 1, def: 20, unit: 's', apply: 'live', label: '큐브 출현 주기', desc: '그 다음 큐브까지의 간격. 줄이면 바로 적용된다.' },
+-  { tab: 'ITEM', key: 'cubeCount', type: 'range', min: 1, max: 4, step: 1, def: 2, unit: '개', apply: 'live', label: '한 번에 나오는 큐브 수', desc: '첫 번째는 바닥, 두 번째는 점프해야 닿는 높이로 번갈아 놓인다.' },
++  { tab: 'ITEM', key: 'cubeFirst', type: 'range', min: 0, max: 60, step: 1, def: 8, unit: 's', apply: 'live', label: '첫 게이트 시각', desc: '출발 후 첫 게이트가 나오는 시간.' },
++  { tab: 'ITEM', key: 'cubeEvery', type: 'range', min: 3, max: 120, step: 1, def: 20, unit: 's', apply: 'live', label: '게이트 출현 주기', desc: '그 다음 게이트까지의 간격. 줄이면 바로 적용된다.' },
++  { tab: 'ITEM', key: 'cubeCount', type: 'range', min: 1, max: 4, step: 1, def: 2, unit: '개', apply: 'live', label: '한 번에 나오는 게이트 수', desc: '지상과 공중 모두 빛의 세로선을 지나면 하나씩 획득한다.' },
+   { tab: 'ITEM', key: 'itemSafe', type: 'range', min: 0, max: 5, step: 0.5, def: 2, unit: 's', apply: 'live', label: '연속 피격 방지', desc: '아이템에 맞은 효과가 풀린 뒤 이 시간 동안 아이템 공격에 다시 맞지 않는다. 0 = 끔.' },
+-  { tab: 'ITEM', key: 'itemFix', type: 'select', options: ['RANDOM', 'nitro', 'bubble', 'missile', 'sound', 'stealth'], def: 'RANDOM', apply: 'live', label: '내 큐브에서 나올 아이템', desc: 'RANDOM = 확률대로. 하나를 고르면 항상 그것만.' },
+-  { tab: 'ITEM', ai: true, key: 'aiCollect', type: 'bool', def: true, apply: 'live', label: 'AI 큐브 획득', desc: 'ON: 모든 AI가 트랙의 큐브에 닿으면 아이템을 얻는다. 큐브는 각자 따로 먹으므로 내 큐브가 사라지지 않는다.' },
++  { tab: 'ITEM', key: 'itemFix', type: 'select', options: ['RANDOM', 'nitro', 'bubble', 'missile', 'sound', 'stealth'], def: 'RANDOM', apply: 'live', label: '내 게이트에서 나올 아이템', desc: 'RANDOM = 확률대로. 하나를 고르면 항상 그것만.' },
++  { tab: 'ITEM', ai: true, key: 'aiCollect', type: 'bool', def: true, apply: 'live', label: 'AI 게이트 획득', desc: 'ON: 모든 AI가 프리즘 게이트를 통과하면 아이템을 얻는다. 다른 레이서가 먼저 지나가도 내 몫은 남는다.' },
+   { tab: 'ITEM', ai: true, key: 'aiUse', type: 'bool', def: true, apply: 'live', label: 'AI 아이템 사용', desc: 'OFF: AI가 갖고만 있고 쓰지 않는다.' },
+-  { tab: 'ITEM', ai: true, key: 'rankOdds', type: 'bool', def: true, apply: 'live', label: '순위별 확률', desc: '큐브를 먹는 순간의 순위로 확률이 달라진다 (나도 같은 표). 선두는 방어, 탈락권은 추격 아이템. OFF면 5종이 고르게.' },
++  { tab: 'ITEM', ai: true, key: 'rankOdds', type: 'bool', def: true, apply: 'live', label: '순위별 확률', desc: '게이트를 통과하는 순간의 순위로 확률이 달라진다 (나도 같은 표). 선두는 방어, 탈락권은 추격 아이템. OFF면 5종이 고르게.' },
+   { tab: 'ITEM', ai: true, key: 'roleOdds', type: 'bool', def: true, apply: 'live', label: '역할별 가중치', desc: 'RIVAL · JOKER · HIDDEN 이 자기 전략에 맞는 아이템을 더 자주 얻는다. 나는 항상 1.0.' },
+   { tab: 'ITEM', ai: true, key: 'itemRoles', type: 'bool', def: true, apply: 'live', label: '역할별 사용 전략', desc: 'ON: 역할 · 기억 · 남은 거리로 아껴 두거나 몰아 쓴다. OFF: 눈앞 상황만 보고 쓴다.' },
+   { tab: 'ITEM', ai: true, key: 'itemAct', type: 'range', min: 0, max: 2.5, step: 0.1, def: 1, unit: '×', apply: 'live', label: '사용 적극성', desc: '높을수록 덜 좋은 기회에도 쓰고 다음 사용까지의 간격이 짧다.' },
+@@ -34,7 +33,7 @@ const CFG_SCHEMA = [
+   { tab: 'ITEM', ai: true, key: 'itemCombo', type: 'range', min: 0, max: 2, step: 0.1, def: 1, unit: '×', apply: 'live', label: '연계 능력', desc: '미사일→니트로, 은신→소리폭탄 같은 두 칸 조합을 노리는 정도. 행동 수준 LV과 역할에 따라 다르다.' },
+   { tab: 'ITEM', ai: true, key: 'itemReact', type: 'range', min: 0.3, max: 3, step: 0.1, def: 1, unit: '×', apply: 'live', label: '반응 시간', desc: 'AI가 공격 신호를 보고 버블 · 점프로 대응하기까지. 1이면 약 0.25~0.6초, 못 알아채기도 한다.' },
+   { tab: 'ITEM', ai: true, key: 'itemFocus', type: 'range', min: 1, max: 7, step: 1, def: 1, unit: '명', apply: 'live', label: '같은 대상 공격 제한', desc: '한 대상(나 포함)을 5초 안에 아이템으로 노릴 수 있는 AI 수. 방금 맞은 상대는 잠시 노리지 않는다.' },
+-  { tab: 'ITEM', ai: true, key: 'aiFix', type: 'select', options: ['RANDOM', 'nitro', 'bubble', 'missile', 'sound', 'stealth'], def: 'RANDOM', apply: 'live', label: 'AI 큐브에서 나올 아이템', desc: 'AI에게 특정 아이템만 나오게 한다.' },
++  { tab: 'ITEM', ai: true, key: 'aiFix', type: 'select', options: ['RANDOM', 'nitro', 'bubble', 'missile', 'sound', 'stealth'], def: 'RANDOM', apply: 'live', label: 'AI 게이트에서 나올 아이템', desc: 'AI에게 특정 아이템만 나오게 한다.' },
+   { tab: 'ITEM', item: 'nitro', key: 'nitroDur', type: 'range', min: 0.3, max: 5, step: 0.1, def: 1.5, unit: 's', apply: 'live', label: '지속시간', desc: '가속과 ⚡ 강화 상태가 유지되는 시간.' },
+   { tab: 'ITEM', item: 'nitro', key: 'nitroPow', type: 'range', min: 0.2, max: 2.5, step: 0.1, def: 1, unit: '×', apply: 'live', label: '가속 강도', desc: '순간 가속과 지속 가속 배수.' },
+   { tab: 'ITEM', item: 'bubble', key: 'bubbleDur', type: 'range', min: 1, max: 15, step: 0.5, def: 5, unit: 's', apply: 'live', label: '지속시간', desc: 'CRASH · 미사일 · 소리폭탄 중 하나를 막으면 바로 터진다. 약한 몸싸움으로는 터지지 않는다.' },
+@@ -190,13 +189,13 @@ const LAB_PRESETS = {
+   BEGINNER: { desc: '처음 하는 사람용. 공격 적고 초반이 쉬움', set: { aiSkill: 0.35, aggr: 0.4, predict: 0.5, memStr: 0.5, aiMistake: 1.4, focusMax: 1, hiddenChance: 0.35, hybBoostKmh: 90, hybNormalKmh: 140, finishHeal: 2 } },
+   CHAOS: { desc: '공격 · 난입 · 도박 최대', set: { aggr: 2, riskMul: 1.8, lv1: 20, lv2: 40, lv3: 20, lv4: 20, roundRamp: false, focusMax: 3 } },
+ };
+-// ---------- 아이템 실험 프리셋: AI 아이템 설정과 큐브 주기만 바꾼다 (주행 · 경쟁 · 아이템 수치는 그대로) ----------
++// ---------- 아이템 실험 프리셋: AI 아이템 설정과 게이트 주기만 바꾼다 (주행 · 경쟁 · 아이템 수치는 그대로) ----------
+ const ITEM_PRESETS = {
+   'PLAYER ONLY': { desc: '나만 아이템을 쓴다', set: { aiCollect: false, aiUse: false, rankOdds: false, roleOdds: false } },
+   BASIC: { desc: 'AI도 쓰지만 눈앞 상황만 본다. 고른 확률 · 역할 전략 없음', set: { rankOdds: false, roleOdds: false, itemRoles: false, itemCombo: 0 } },
+   STRATEGY: { desc: '순위별 확률 · 역할 · 기억 · 조합 전부 (기본)', set: {} },
+   BEGINNER: { desc: '처음 하는 사람용. AI의 공격과 조합이 적고 반응이 느리다', set: { itemAct: 0.7, itemAtk: 0.4, itemCombo: 0.3, itemReact: 1.6 } },
+-  CHAOS: { desc: '큐브 10초마다 + 마구 쓴다', set: { itemEarly: 0, cubeFirst: 4, cubeEvery: 10, itemAct: 1.8, itemAtk: 1.5, itemCombo: 1.5, itemFocus: 3 } },
++  CHAOS: { desc: '게이트 10초마다 + 마구 쓴다', set: { itemEarly: 0, cubeFirst: 4, cubeEvery: 10, itemAct: 1.8, itemAtk: 1.5, itemCombo: 1.5, itemFocus: 3 } },
+ };
+ const ITEM_PRESET_KEYS = [...CFG_SCHEMA.filter(s => s.ai).map(s => s.key), 'cubeFirst', 'cubeEvery'];
+ const PRESET_KEEP = ['sound', 'hudDetail', 'debug', 'vibrate', 'seed', 'seedLock', 'preset', ...CFG_SCHEMA.filter(s => ['ITEM', 'BIOME', 'COIN'].includes(s.tab) || s.ctl).map(s => s.key)]; // 취향·지형·아이템·바이옴·코인 실험값은 프리셋이 건드리지 않는다
+diff --git a/lab/race-06/js/panel.js b/lab/race-06/js/panel.js
+index 2296366..30c64ed 100644
+--- a/lab/race-06/js/panel.js
++++ b/lab/race-06/js/panel.js
+@@ -174,7 +174,7 @@ const Panel = (() => {
+     }
+   }
+ 
+-  // ---------- ITEM: 조합 지급 · 큐브 · 아이템별 수치 ----------
++  // ---------- ITEM: 조합 지급 · 게이트 · 아이템별 수치 ----------
+   const load = [null, null];                       // 앞칸 · 뒷칸에 넣을 것
+   const openItems = new Set();
+   function renderItems() {
+@@ -193,13 +193,13 @@ const Panel = (() => {
+       body.appendChild(w);
+     });
+     const g = document.createElement('div'); g.className = 'lp-btns';
+-    g.appendChild(btn('큐브 지금 부르기', () => { if (live) { r.items.groups = []; r.items.callCube = true; toast('계속하면 앞에 큐브가 나옵니다'); } else toast('레이스를 시작한 뒤에 쓸 수 있습니다'); }));
++    g.appendChild(btn('게이트 지금 부르기', () => { if (live) { r.items.groups = []; r.items.callCube = true; toast('계속하면 앞에 게이트가 나옵니다'); } else toast('레이스를 시작한 뒤에 쓸 수 있습니다'); }));
+     g.appendChild(btn('아이템 초기화', () => { load[0] = load[1] = null; if (live) { for (const id of Object.keys(p.fx)) r.items.end(p, id, 'reset'); } apply('보관함과 지속 효과를 비웠습니다'); }));
+     body.appendChild(g);
+     const rows = CFG_SCHEMA.filter(s => s.tab === 'ITEM');
+     body.appendChild(section('AI 아이템')); for (const s of rows) if (s.ai) body.appendChild(row(s));
+     renderBags(r, live);
+-    body.appendChild(section('시스템 · 큐브')); for (const s of rows) if (!s.item && !s.ai) body.appendChild(row(s));
++    body.appendChild(section('시스템 · 게이트')); for (const s of rows) if (!s.item && !s.ai) body.appendChild(row(s));
+     body.appendChild(section('아이템별 수치 — 눌러서 펼치기'));
+     for (const id of ITEM_IDS) {
+       const d = document.createElement('details'); d.className = 'lp-adv'; d.open = openItems.has(id); d.dataset.item = id;

@@ -13,5 +13,5 @@ window.FIREBASE_CONFIG = {
   storageBucket: 'exodash-board.firebasestorage.app',
   messagingSenderId: '786279840397',
   appId: '1:786279840397:web:cfcf87748d2adf432180c4',
-  season: 'expo2026',
+  season: 'zivos1',
 };

@@ -1,14 +1,14 @@
-// 랭킹전 리더보드
+// 온라인 랭킹. ?lab 실험 모드에서는 연결하지 않는다
 // - js/firebase-config.js 에 설정이 있으면 Firebase Firestore(온라인, 모든 기기 공유)
 // - 없거나 연결 전이면 이 기기 localStorage(오프라인)
-// 항목: { name, score, dist, kmh, skill, cid, date }  (cid = 이 기기에서 만든 기록 표시용 id)
+// 항목: { name, score(PT), dist(m), kmh(최고), skill(안 씀), cid, date }  (cid = 이 기기에서 만든 기록 표시용 id)
 // 화면 코드는 동기 API(add/top/count)만 쓰고, 온라인 목록이 바뀌면 onChange 콜백으로 다시 그린다.
 const Board = (() => {
-  const KEY = 'ballRush.board.v1';
+  const KEY = LS_PREFIX + 'board.v1';
   const MAX = 100;            // 보관/표시 개수 상한 (온라인은 상위 100개만 구독)
   const SDK = '10.12.2';      // Firebase JS SDK 버전 (compat)
   const cfg = window.FIREBASE_CONFIG || {};
-  const online = !!(cfg.apiKey && cfg.projectId);
+  const online = !!(cfg.apiKey && cfg.projectId) && !LAB.DEV;
   const season = String(cfg.season || 'default').replace(/[^A-Za-z0-9_-]/g, '') || 'default';
   const COLLECTION = 'board_' + season;
 

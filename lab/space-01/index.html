@@ -1,0 +1,78 @@
+﻿<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ExoDASH · SPACE</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#100c30;color:white;overflow:hidden}
+canvas{display:block;width:100vw;height:100dvh;touch-action:manipulation}
+nav{position:fixed;bottom:max(env(safe-area-inset-bottom),16px);right:max(env(safe-area-inset-right),16px);display:flex;align-items:center;border:1px solid #dccfff44;border-radius:26px;background:#100d33bb;padding:2px 5px;transition:opacity .35s;gap:3px}
+nav.dim:not(:has(:focus-visible)):not(:hover){opacity:0;pointer-events:none}
+button{display:grid;place-items:center;background:transparent;border:none;color:inherit;width:40px;height:40px;border-radius:50%;cursor:pointer}
+button[aria-pressed=true]{color:#ffadbc;background:#ff7fbc2d}
+button:hover{background:#ffffff22}
+svg{width:19px;height:19px;fill:currentColor}
+input{width:clamp(85px,10vw,138px);height:32px;accent-color:#ffadbc;cursor:pointer}
+output{font:700 14px system-ui;text-align:center;width:48px;font-variant-numeric:tabular-nums}
+</style>
+<canvas aria-label="ExoDASH 우주 바이옴"></canvas>
+<nav aria-label="주행 제어">
+<button id="pause" title="일시정지 / 재생 (Space)"><svg viewBox="0 0 20 20"><path d="M4 3H8V17H4ZM12 3H16V17H12Z"/></svg></button>
+<input type="range" min="0" max="3" step=".1" value="1" aria-label="주행 속도">
+<output>1.0×</output>
+<button id="race" aria-pressed="false" title="주행 미리보기 (R)"><svg viewBox="0 0 24 24" fill="none"><circle cx="15" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2 6H8V8H2ZM0 11H6V13H0ZM2 16H8V18H2Z"/></svg></button>
+<button id="full" title="전체 화면 (F)"><svg viewBox="0 0 20 20"><path fill="none" stroke="currentColor" stroke-width="2" d="M2 8V2H8M12 2H18V8M18 12V18H12M8 18H2V12"/></svg></button>
+</nav>
+<script src="preview.js"></script>
+<script src="space.js"></script>
+<script>
+const $=q=>document.querySelector(q),canvas=$('canvas'),ctx=canvas.getContext('2d',{alpha:false});
+const world=new SpaceWorld(),nav=$('nav'),slider=$('input');
+let speed=1,lastSpeed=1,time=0,distance=0,prev=0,dirty=true,timer;
+function resize(){
+ const {clientWidth:w,clientHeight:h}=canvas;
+ const ratio=Math.min(devicePixelRatio,2,Math.sqrt(2800000/(w*h)));
+ canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
+ dirty=true;
+}
+new ResizeObserver(resize).observe(canvas); resize();
+function show(){
+ nav.classList.remove('dim');clearTimeout(timer);
+ timer=setTimeout(()=>nav.classList.add('dim'),3200);
+}
+function change(value){
+ speed=+value;if(speed)lastSpeed=speed;
+ slider.value=speed;$('output').value=speed.toFixed(1)+'×';
+ $('#pause path').setAttribute('d',speed?'M4 3H8V17H4ZM12 3H16V17H12Z':'M5 2L18 10L5 18Z');
+ show();
+}
+slider.oninput=()=>change(slider.value);
+$('#pause').onclick=()=>change(speed?0:lastSpeed);
+$('#full').hidden=!document.fullscreenEnabled;
+if(!document.fullscreenEnabled)$('#full').style.display='none';
+$('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+let racing=false;
+$('#race').onclick=()=>{
+ racing=!racing;$('#race').setAttribute('aria-pressed',racing);dirty=true;show();
+};
+onkeydown=e=>{
+ if(e.code==='KeyR'&&!e.repeat)$('#race').click();
+ if(e.code==='Space'){e.preventDefault();if(!e.repeat)$('#pause').click()}
+ if(e.code==='KeyF'&&!e.repeat)$('#full').click();
+ if(e.target!==slider && ['ArrowLeft','ArrowRight'].includes(e.code))change(Math.max(0,Math.min(3,+(speed+(e.code==='ArrowRight'?.1:-.1)).toFixed(1))));
+};
+onpointermove=show;onpointerdown=e=>{if(e.target===canvas)document.activeElement.blur();show()};show();
+function tick(now){
+ const delta=prev?Math.min(.08,(now-prev)/1000):0;prev=now;
+ if(speed||dirty){
+  if(speed){time+=delta;distance+=delta*speed*780}
+  world.draw(ctx,canvas.width,canvas.height,time,distance);
+  if(racing)racePreview(ctx,canvas.width,canvas.height,distance);
+  dirty=false;
+ }
+ requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script>
+</html>
