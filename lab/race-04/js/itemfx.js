@@ -166,7 +166,7 @@ function drawItemOver(r, race) {
   ctx.save(); ctx.translate(r.x, y); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   if (r.fx.stealth) drawGhost(r, t);
   if (r.fx.bubble) drawBubble(r.fx.bubble, t);
-  if (r.fx.slow || r.fx.stun) {                                   // 미사일에 맞음: 빙글 도는 별 = 지금 느리다 (들이받을 기회)
+  if (r.fx.slow || r.fx.stun) {                                   // 미사일 · 소리폭탄에 맞음: 빙글 도는 별 = 지금 느리다 (들이받을 기회)
     for (let i = 0; i < 4; i++) {
       const a = t * 6 + i * Math.PI / 2;
       ctx.save(); ctx.translate(Math.cos(a) * R * 1.5 * z, -R * 1.5 * z + Math.sin(a) * 9); ctx.rotate(t * 4 + i); ctx.beginPath();
@@ -329,12 +329,19 @@ Bus.on('itemHit', (w, o) => {
   callout(o.x, o.y - R * 3, 'BOOM!', '#ff6a3d', 36, 1); o.jelly.poke(11); o.hitFlash = 1;
   if (me) { FX.shake += 9; buzz(50); }
 });
+Bus.on('blast', o => {                              // 경직이 풀리며 펑!
+  const v = o.isPlayer ? 1 : vol(o.x, o.y); if (v <= 0) return;
+  sfx('missileHit', v); wave(o.x, o.y, '#ff9df0', 2400, 26); wave(o.x, o.y, '#fff', 1500, 16);
+  burst(o.x, o.y, 34, { min: 400, max: 1600, cols: ['#ff9df0', '#ffe25a', '#fff'], type: 'spark', size: 11, life: 0.7 });
+  callout(o.x, o.y - R * 2.6, '펑!', '#ffe25a', 58, 0.8); o.jelly.poke(14);
+  if (o.isPlayer) { flash('#ffd9fa', 0.4); FX.shake += 22; FX.zoomKick = 0.1; buzz(80); } else FX.shake += 6 * v;
+});
 Bus.on('boom', (r, rad, hits) => {
   const v = itemVol(r); if (v <= 0) return;
   IFX.booms.push({ r, rad, t: 0 });   // 고리는 달리는 시전자를 따라간다
   sfx('drop', v);
   for (let i = 0; i < 26; i++) { const a = i / 26 * TAU, q = rand(500, 1500); spawnNote(r.x, r.y, Math.cos(a) * q + r.vx, Math.sin(a) * q, rand(17, 27), 1.2); }
-  for (const o of hits) { callout(o.x, o.y - R * 2.6, '♪', pick(NOTE_COLS), 44, 0.9); o.jelly.poke(10); for (let i = 0; i < 3; i++) spawnNote(o.x, o.y, o.vx + rand(-200, 200), rand(-500, -200), 18); }
+  for (const o of hits) { callout(o.x, o.y - R * 2.6, '!!', '#fff', 44, CFG.soundShock); o.jelly.poke(10); for (let i = 0; i < 3; i++) spawnNote(o.x, o.y, o.vx + rand(-200, 200), rand(-500, -200), 18); }
   if (r.isPlayer) { if (hits.length) { pop('🎶 ' + hits.length + '명 명중!', '#ff9df0', 34); tick('YOU 🎶 ' + hits.map(h => h.name).join(', '), '#ff9df0'); } else pop('🎶 범위 안에 아무도 없음', '#e6dcff', 24); }
   else if (hits.some(h => h.isPlayer)) { pop('🎶 ' + r.name + '의 소리폭탄에 맞음!', '#ff6a7d', 28); tick(r.name + ' 🎶 YOU', '#ff3b5c'); }
   if (r.isPlayer || hits.some(h => h.isPlayer)) { FX.shake += 10; FX.zoomKick = 0.07; }

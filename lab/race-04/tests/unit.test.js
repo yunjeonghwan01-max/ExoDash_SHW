@@ -584,11 +584,11 @@ test('미사일: 실제 굴곡 트랙에서 지면을 따라가고 시간이 지
 test('소리폭탄: 범위 안 여러 명 동시 · 뒤는 뒤로 · 앞은 앞으로 빨라지지 않음 · 범위 밖/시전자 무관 · 내구도 유지', () => {
   const { p, add, use, go, ev } = ilab({ soundRad: 12 });
   const b1 = add('B1', -2650, 1200), b2 = add('B2', -2750, 1200), f1 = add('F1', -2350, 1200), far = add('FAR', -1700, 1200), durs = [b1, b2, f1, far].map(r => r.dur);
-  use(p, 'sound'); go(0.95); const v = f1.vx; assert(f1.grounded); go(0.1);
+  use(p, 'sound'); go(0.95); const v = f1.vx; assert(f1.grounded); go(0.1); assert(b1.fx.shock && f1.fx.shock && f1.vx === 0 && !far.fx.shock, '경직'); go(0.45);
   const hits = [...ev.find(e => e[0] === 'boom')[3]].map(r => r.name).sort(); assert.deepStrictEqual(hits, ['B1', 'B2', 'F1']);
   assert(b1.vx < p.vx - 500 && b2.vx < p.vx - 400, '뒤쪽이 밀려나지 않음'); assert(f1.vx <= v && f1.vx > v * 0.75, `앞 ${v | 0}→${f1.vx | 0}`);
   assert(!f1.grounded && !b1.grounded && p.grounded); assert.deepStrictEqual([b1, b2, f1, far].map(r => r.dur), durs);
-  go(2.4); assert(b1.grounded && !b1.fx.stun && b1.state === 'race', '다시 정상 주행');
+  go(4.5); assert(b1.grounded && !b1.fx.stun && b1.state === 'race', '다시 정상 주행');
 });
 
 test('은신: 뒤에서 오는 CRASH는 그냥 통과 (내구도 · 속도 그대로)', () => {
@@ -675,11 +675,12 @@ test('회귀: 큐브 · 소리폭탄을 빼면 LAB 03과 완전히 같은 레이
   assert.strictEqual(run(make), run(require('../../race-03/tests/sim-harness.js')));
 });
 
-test('소리폭탄: 높이 날아가고, 떨어진 뒤 0.5초 동안 눌러도 가속되지 않는다 · 니트로도 끊긴다', () => {
-  const { p, add, use, go } = ilab(), a = add('A', -2350, 1200); use(p, 'sound'); go(0.9); a.bag = ['nitro']; a.fx.nitro = { t: 0, T: 5 }; let top = 0, land = 0, v0 = 0, t = 0; go(0.12);
-  assert(a.fx.stun && !a.fx.nitro);
-  go(2.5, () => { t += DT; top = Math.max(top, -a.y); if (a.grounded && !land) { land = t; v0 = a.vx; } if (land && t < land + 0.4) assert(a.vx <= v0 + 1, '스턴 중 가속'); });
-  assert(top > 300, '높이 ' + top); assert(!a.fx.stun && a.vx > v0, '풀린 뒤 가속');
+test('소리폭탄: 그 자리에 경직 → 펑 하고 높이 튕김 → 떨어진 뒤 1.5초 스턴 (가속 · 점프 · 니트로 불가)', () => {
+  const { race, p, add, use, go, ev } = ilab(), a = add('A', -2650, 1200); let top = 0, land = 0, t = 0, x = 0;
+  use(p, 'sound'); go(0.9); a.fx.nitro = { t: 0, T: 9 }; go(0.15); assert(a.fx.shock && !a.fx.nitro); x = a.x; assert(!race.canCrash({ vx: 9000, boostT: 1 }, a), '굳은 동안 CRASH');
+  go(0.3); assert(a.fx.shock && a.x === x, '제자리에 굳어야 함'); go(0.2); assert(!a.fx.shock && a.fx.stun && a.vx < 0 && a.vy < 0, '튕김');
+  go(6, () => { t += DT; top = Math.max(top, -a.y); if (a.grounded && !land) { land = t; a.fx.nitro = { t: 0, T: 1 }; } if (land && t < land + 1.4) { a.jumpReq = 0.1; assert(a.fx.stun && a.vx < 60 && a.grounded, '스턴 중 움직임 ' + a.vx); } if (t > land + 1.4) a.jumpReq = 0; });
+  assert(land && top > 400, '높이 ' + top); assert(!a.fx.stun && a.vx > 200, '풀린 뒤 가속');
 });
 
 test('큐브: 개체마다 따로 먹는다 · 한 큐브는 한 번만 · 플레이어가 지나간 뒤에 오는 AI도 먹는다', () => {

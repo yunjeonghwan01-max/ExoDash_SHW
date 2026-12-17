@@ -42,9 +42,10 @@ const CFG_SCHEMA = [
   { tab: 'ITEM', item: 'missile', key: 'missileLife', type: 'range', min: 0.5, max: 8, step: 0.5, def: 3.5, unit: 's', apply: 'live', label: '비행 시간', desc: '아무도 맞히지 못하면 이 시간 뒤 사라진다.' },
   { tab: 'ITEM', item: 'sound', key: 'soundCast', type: 'range', min: 0, max: 2.5, step: 0.05, def: 1, unit: 's', apply: 'live', label: '시전 예고', desc: '네 박자 카운트 뒤에 터진다.' },
   { tab: 'ITEM', item: 'sound', key: 'soundRad', type: 'range', min: 4, max: 40, step: 1, def: 16, unit: 'm', apply: 'live', label: '범위', desc: '화면에 보이는 원이 실제 판정 범위다.' },
-  { tab: 'ITEM', item: 'sound', key: 'soundPow', type: 'range', min: 0.2, max: 2.5, step: 0.1, def: 1.7, unit: '×', apply: 'live', label: '밀어내는 힘', desc: '뒤쪽 상대는 뒤로, 앞쪽 상대는 위로 튕긴다 (앞으로 밀어 주지 않음).' },
+  { tab: 'ITEM', item: 'sound', key: 'soundPow', type: 'range', min: 0.2, max: 3, step: 0.1, def: 2, unit: '×', apply: 'live', label: '밀어내는 힘', desc: '뒤쪽 상대는 뒤로, 앞쪽 상대는 위로 튕긴다 (앞으로 밀어 주지 않음).' },
   { tab: 'ITEM', item: 'sound', key: 'soundSlow', type: 'range', min: 0, max: 0.6, step: 0.05, def: 0.15, apply: 'live', label: '감속 강도', desc: '맞으면 잃는 속도 비율.' },
-  { tab: 'ITEM', item: 'sound', key: 'soundStun', type: 'range', min: 0, max: 2, step: 0.05, def: 0.5, unit: 's', apply: 'live', label: '스턴', desc: '날아갔다 떨어진 뒤 가속하지 못하는 시간. 그 착지는 PERFECT 보상도 없다.' },
+  { tab: 'ITEM', item: 'sound', key: 'soundShock', type: 'range', min: 0, max: 1, step: 0.05, def: 0.45, unit: 's', apply: 'live', label: '경직', desc: '맞은 자리에서 부들거리며 굳는 시간. 끝나면 펑 하고 튕겨 나간다.' },
+  { tab: 'ITEM', item: 'sound', key: 'soundStun', type: 'range', min: 0, max: 3, step: 0.05, def: 1.5, unit: 's', apply: 'live', label: '스턴', desc: '날아갔다 떨어진 뒤 가속하지 못하는 시간. 그 착지는 PERFECT 보상도 없다.' },
   { tab: 'ITEM', item: 'stealth', key: 'stealthDur', type: 'range', min: 0.5, max: 12, step: 0.5, def: 4, unit: 's', apply: 'live', label: '지속시간', desc: '통과 상태 유지 시간. 겹친 채 끝나면 떨어질 때까지 튕기지 않는다.' },
   { tab: 'ITEM', item: 'stealth', key: 'stealthSpd', type: 'range', min: 0, max: 1, step: 0.05, def: 0.25, apply: 'live', label: '추가 가속', desc: '지상 가속력 증가 비율 (0.25 ≈ 최고 속도 약 +10%).' },
   { tab: 'ITEM', item: 'stealth', key: 'stealthBreak', type: 'bool', def: false, apply: 'live', label: '공격 성공 시 해제', desc: 'ON: 은신 중 CRASH에 성공하면 은신이 풀린다.' },
@@ -172,7 +173,8 @@ const Config = {
   load() {
     let d = null;
     try { d = JSON.parse(localStorage.getItem(CFG_KEY) || 'null'); } catch (e) { d = null; }
-    if (d && !('soundStun' in d)) { if (d.cubeEvery === 40) delete d.cubeEvery; if (d.soundPow === 1) delete d.soundPow; }   // lab04a에 저장된 옛 기본값은 새 기본값으로
+    if (d && !('soundStun' in d)) { if (d.cubeEvery === 40) delete d.cubeEvery; if (d.soundPow === 1) delete d.soundPow; }   // 저장된 옛 기본값은 새 기본값으로
+    if (d && !('soundShock' in d)) { if (d.soundPow === 1.7) delete d.soundPow; if (d.soundStun === 0.5) delete d.soundStun; }
     Object.assign(CFG, this.sanitize(d));
   },
   save() { try { localStorage.setItem(CFG_KEY, JSON.stringify(CFG)); } catch (e) { /* storage blocked */ } },
