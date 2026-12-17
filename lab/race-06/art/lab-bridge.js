@@ -5,8 +5,8 @@ window.installRacerArt=function(bus,art=window.ExoRacerArt){
   enabled:true,
   begin(t,q){return safe(()=>art.frame(t,q))},
   reset(){return safe(()=>art.reset())},
-  body(c,r,rr,path,lift,visible){
-   return safe(()=>{art.watch(r,visible);art.drawRacer(c,r,rr,path,lift)});
+  body(c,r,rr,path,lift,visible,env){
+   return safe(()=>{art.watch(r,visible);art.drawRacer(c,r,rr,path,lift,env)});
   },
   coins(c,race,vb,rr){
    return safe(()=>{
@@ -22,16 +22,17 @@ window.installRacerArt=function(bus,art=window.ExoRacerArt){
  function safe(fn){
   if(!bridge.enabled)return false;
   try{fn();return true}
-  catch(error){bridge.enabled=false;console.warn('Racer Art V1 disabled',error);return false}
+  catch(error){bridge.enabled=false;console.warn('Racer Art V2 disabled',error);return false}
  }
  function on(key,fn){bus.on(key,(...args)=>safe(()=>fn(...args)))}
  const act=(r,key)=>art.react(r.id,key);
- on('jump',r=>act(r,'jump'));
+ on('jump',r=>{act(r,'jump');art.impulse(r.id,'jump')});
+ on('bump',(a,b,kmh)=>{for(const r of [a,b])art.impulse(r.id,'bump',Math.min(.85,.35+kmh*.003))});
  on('crater',r=>act(r,'jump'));
  on('pad',r=>act(r,'boost'));
- on('land',(r,q)=>{if(q==='perfect')act(r,'perfect')});
+ on('land',(r,q)=>{art.impulse(r.id,q==='perfect'?'perfect':'land');if(q==='perfect')act(r,'perfect')});
  on('pass',(a,b)=>{act(a,'pass');act(b,'passed')});
- on('crash',(w,l)=>{act(w,'win');act(l,'lose')});
+ on('crash',(w,l)=>{act(w,'win');act(l,'lose');art.impulse(w.id,'win');art.impulse(l.id,'lose',1.35)});
  on('spawn',r=>act(r,'return'));
  on('finish',r=>act(r,r.state==='out'?'out':'finish'));
  on('coin',(r,item)=>{if(r.isPlayer)art.pickup(r,item)});

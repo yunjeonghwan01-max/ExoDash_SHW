@@ -473,7 +473,8 @@ function drawRacer(r, race, focus, visible) {
     for (let i = 0; i < 2; i++) { ctx.strokeStyle = `rgba(255,${200 - i * 70},${90 - i * 40},${bk * (0.95 - i * 0.35)})`; ctx.lineWidth = (r.isPlayer ? 9 : 6) - i * 2; ctx.beginPath(); ctx.arc(cx - Math.cos(va) * i * 9, cy - Math.sin(va) * i * 9, rr * (1.75 + i * 0.28) + Math.sin(View.time * 30 + i) * 2, va - 0.75, va + 0.75); ctx.stroke(); }
   }
   ctx.globalCompositeOperation = 'source-over';
-  if (!RAon() || !RA.body(ctx, r, rr, path, vis.lift, visible)) {
+  const z = race.zoneOf(r);
+  if (!RAon() || !RA.body(ctx, r, rr, path, vis.lift, visible, { biome: z ? z.biome : 'ORIGINAL', terrain: T })) {
   drawCatBack(r, cx, cy, rr);
   // 몸통 (셀 셰이딩)
   const flash = r.hitFlash;

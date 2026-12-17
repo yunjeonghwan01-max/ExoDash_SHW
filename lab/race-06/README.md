@@ -31,7 +31,7 @@ LAB 01 ~ LAB 05는 비교용으로 그대로 남아 있고, 저장 데이터도 
 - 플레이 유형 5종 비교: `node tests/players.js 60` (스레드 2개 · 낮은 우선순위).
 
 ## 캐릭터 · 코인 그래픽 (LAB 06)
-`art/racer.js` · `art/lab-bridge.js`는 Codex 원본(`lab/racer-art-v1/`)을 그대로 복사한 것입니다. 새 버전은 두 파일만 바꾸면 됩니다.
+`art/racer.js` · `art/lab-bridge.js`는 Codex 원본(`lab/racer-art-v2/`, 젤리처럼 땅을 밀며 달리는 움직임)을 그대로 복사한 것입니다. 새 버전은 두 파일만 바꾸면 됩니다.
 파일이 없거나 오류를 내거나 `LAB › BIOME › 캐릭터 · 코인 그래픽 모듈`을 끄면 LAB 05 그림으로 돌아갑니다. 새 그림에는 왕관 · 귀 · 몸의 균열이 없습니다(내구도는 HUD와 이름표에 표시).
 
 ## 순위 규칙 · 점프 추진 (lab06b)
