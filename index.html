@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Bungee&family=Fredoka:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261218-zivos1">
+<link rel="stylesheet" href="style.css?v=20261218-zivos2">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -42,6 +42,7 @@
       <div class="goal">결승선을 <b>5등 안에</b> 통과하세요!</div>
       <div id="titleBest" class="best"></div>
     </div>
+    <div class="color-pick"><small>내 구체 색</small><span id="colorPick"></span></div>
     <button id="btnStart" class="btn btn-play">START</button>
     <button id="btnTitleGuide" class="btn-mini">📖 RACER GUIDE</button>
     <button class="btn-mini snd"></button>
@@ -136,39 +137,39 @@
 <div id="rotateHint" class="rotate-hint">📱↻ 가로 화면을 권장합니다 <small>(탭해서 닫기)</small></div>
 
 <!-- Codex 배경 아트 (lab/world-art-v1/art/renderer.js 원본 그대로). 없어도 게임은 기본 배경으로 돌아간다 -->
-<script src="art/renderer.js?v=20261218-zivos1"></script>
+<script src="art/renderer.js?v=20261218-zivos2"></script>
 <!-- Codex 캐릭터 · 코인 아트 (lab/racer-art-v2 원본 그대로). 없거나 오류가 나면 기존 그림으로 돌아간다 -->
-<script src="art/racer.js?v=20261218-zivos1"></script>
-<script src="art/lab-bridge.js?v=20261218-zivos1"></script>
+<script src="art/racer.js?v=20261218-zivos2"></script>
+<script src="art/lab-bridge.js?v=20261218-zivos2"></script>
 <!-- ?v= 는 캐시 무효화용. 코드를 바꾸면 BUILD 와 version.json 을 함께 올린다 -->
-<script src="js/util.js?v=20261218-zivos1" data-build="20261218-zivos1"></script>
-<script src="js/config.js?v=20261218-zivos1"></script>
-<script src="js/track.js?v=20261218-zivos1"></script>
-<script src="js/biome.js?v=20261218-zivos1"></script>
-<script src="js/racer.js?v=20261218-zivos1"></script>
-<script src="js/control.js?v=20261218-zivos1"></script>
-<script src="js/ai.js?v=20261218-zivos1"></script>
-<script src="js/brain.js?v=20261218-zivos1"></script>
-<script src="js/stats.js?v=20261218-zivos1"></script>
-<script src="js/items.js?v=20261218-zivos1"></script>
-<script src="js/itemai.js?v=20261218-zivos1"></script>
-<script src="js/coins.js?v=20261218-zivos1"></script>
-<script src="js/race.js?v=20261218-zivos1"></script>
-<script src="js/tutor.js?v=20261218-zivos1"></script>
-<script src="js/samples.js?v=20261218-zivos1"></script>
-<script src="js/audio.js?v=20261218-zivos1"></script>
-<script src="js/render.js?v=20261218-zivos1"></script>
-<script src="js/fx.js?v=20261218-zivos1"></script>
-<script src="js/itemfx.js?v=20261218-zivos1"></script>
-<script src="js/biomefx.js?v=20261218-zivos1"></script>
-<script src="js/hud.js?v=20261218-zivos1"></script>
-<script src="js/final.js?v=20261218-zivos1"></script>
-<script src="js/tutorui.js?v=20261218-zivos1"></script>
-<script src="js/guide.js?v=20261218-zivos1"></script>
-<script src="js/firebase-config.js?v=20261218-zivos1"></script>
-<script src="js/board.js?v=20261218-zivos1"></script>
-<script src="js/ranking.js?v=20261218-zivos1"></script>
-<script src="js/panel.js?v=20261218-zivos1"></script>
-<script src="js/main.js?v=20261218-zivos1"></script>
+<script src="js/util.js?v=20261218-zivos2" data-build="20261218-zivos2"></script>
+<script src="js/config.js?v=20261218-zivos2"></script>
+<script src="js/track.js?v=20261218-zivos2"></script>
+<script src="js/biome.js?v=20261218-zivos2"></script>
+<script src="js/racer.js?v=20261218-zivos2"></script>
+<script src="js/control.js?v=20261218-zivos2"></script>
+<script src="js/ai.js?v=20261218-zivos2"></script>
+<script src="js/brain.js?v=20261218-zivos2"></script>
+<script src="js/stats.js?v=20261218-zivos2"></script>
+<script src="js/items.js?v=20261218-zivos2"></script>
+<script src="js/itemai.js?v=20261218-zivos2"></script>
+<script src="js/coins.js?v=20261218-zivos2"></script>
+<script src="js/race.js?v=20261218-zivos2"></script>
+<script src="js/tutor.js?v=20261218-zivos2"></script>
+<script src="js/samples.js?v=20261218-zivos2"></script>
+<script src="js/audio.js?v=20261218-zivos2"></script>
+<script src="js/render.js?v=20261218-zivos2"></script>
+<script src="js/fx.js?v=20261218-zivos2"></script>
+<script src="js/itemfx.js?v=20261218-zivos2"></script>
+<script src="js/biomefx.js?v=20261218-zivos2"></script>
+<script src="js/hud.js?v=20261218-zivos2"></script>
+<script src="js/final.js?v=20261218-zivos2"></script>
+<script src="js/tutorui.js?v=20261218-zivos2"></script>
+<script src="js/guide.js?v=20261218-zivos2"></script>
+<script src="js/firebase-config.js?v=20261218-zivos2"></script>
+<script src="js/board.js?v=20261218-zivos2"></script>
+<script src="js/ranking.js?v=20261218-zivos2"></script>
+<script src="js/panel.js?v=20261218-zivos2"></script>
+<script src="js/main.js?v=20261218-zivos2"></script>
 </body>
 </html>

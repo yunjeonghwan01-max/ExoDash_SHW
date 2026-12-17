@@ -262,3 +262,6 @@ body:not(.lab) .dev { display: none !important; }
 .rank-msg { margin-top: 6px; font-size: 18px; color: #3dff7a; } #resRank .rank-list { max-width: 340px; margin: 4px auto 8px; }
 @media (max-width: 640px) { .title-panel { display: block; } .rank-box { margin-top: 10px; } }
 @media (max-height: 430px) { .logo { font-size: 58px; } .rank-list { margin-top: 2px; } .rank-list li { padding: 1px 8px; font-size: 14px; } .rank-list b { font-size: 13px; } .rank-form { margin: 4px 0; } .title-panel .howto { margin: 4px 0; } }
+.color-pick { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 2px 0 8px; } .color-pick small { font-size: 13px; color: #d9c9ff; } #colorPick { display: flex; gap: 6px; }
+#colorPick button { width: 26px; height: 26px; border-radius: 50%; border: 3px solid rgba(20,0,40,.6); cursor: pointer; padding: 0; transition: transform .1s; } #colorPick button[aria-pressed=true] { border-color: #fff; transform: scale(1.25); box-shadow: 0 0 10px rgba(255,255,255,.8); }
+@media (max-height: 430px) { .color-pick { margin: 0 0 4px; } #colorPick button { width: 22px; height: 22px; } }

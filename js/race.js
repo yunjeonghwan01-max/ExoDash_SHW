@@ -84,7 +84,7 @@ class Race {
   }
   spawnInitial() {
     const T = this.world.terrain, y = T.heightAt(START_X) - R;
-    this._player = new Racer({ name: 'YOU', hue: 322, isPlayer: true, x: START_X, y, vx: 0, maxDur: CFG.maxDur, ghostT: START_GHOST });
+    this._player = new Racer({ name: 'YOU', hue: playerHue(), isPlayer: true, x: START_X, y, vx: 0, maxDur: CFG.maxDur, ghostT: START_GHOST });
     this.racers.push(this._player);
     for (let i = 1; i < CFG.racers; i++) this.newAI(START_X, 0, START_GHOST, 0);
     this.rankAll();
