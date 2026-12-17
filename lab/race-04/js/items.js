@@ -96,10 +96,11 @@ class ItemSystem {
       if (r.cast && (r.cast.t += dt) >= r.cast.T) { const id = r.cast.id; r.cast = null; this.fire(r, id); }
       let th = 1;
       for (const id of Object.keys(r.fx)) {
-        const e = r.fx[id];
+        const e = r.fx[id]; if (!e) continue;
+        if (id === 'nitro' && (r.fx.stun || r.fx.shock)) continue;   // 굳거나 스턴인 동안 니트로는 멈춰 있다가 이어진다
         if (id === 'stun' && !e.down) { if (r.grounded) e.down = true; else { th = 0; continue; } }   // 스턴은 떨어진 순간부터 센다
         e.t += dt;
-        if (e.t >= e.T) { this.end(r, id, 'time'); continue; }
+        if (e.t >= e.T) { this.end(r, id, 'time'); if (id === 'shock') { this.blast(r, e); th = 0; } continue; }
         if (id === 'slow') th *= 0.3;
         else if (id === 'stun') th = 0;
         else if (id === 'stealth') th *= 1 + CFG.stealthSpd;
@@ -158,19 +159,24 @@ class ItemSystem {
       if (!this.hittable(o, r)) continue;
       const dx = o.x - r.x, dy = o.y - r.y, d = Math.hypot(dx, dy);
       if (d > rad + R || this.guard(o, r, 'sound')) continue;
-      const p = CFG.soundPow * lerp(1, 0.6, clamp(d / rad, 0, 1)), v0 = o.vx;
-      // 뒤쪽 상대는 뒤로, 앞쪽 상대는 위로 밀린다. 앞으로 밀어 거리 이득을 주지 않도록 원래보다 빨라질 수 없다
-      const push = dx >= 0 ? 0 : -650 * p;
-      o.vx = Math.max(Math.min(v0, 120), Math.min(v0, v0 * (1 - CFG.soundSlow) + push));
-      o.vy = Math.min(o.vy, 0) - 950 * p;
-      o.grounded = false; o.noSnapT = 0.3; o.airTime = 0.01; o.manualAir = true; o.boostT = 0; o.resetAir();
+      // 먼저 그 자리에서 부들거리며 굳고(shock), 풀리는 순간 펑 하고 튕겨 나간다(blast)
+      o.fx.shock = { t: 0, T: CFG.soundShock, v0: o.vx, back: dx < 0, p: CFG.soundPow * lerp(1, 0.6, clamp(d / rad, 0, 1)) };
+      o.boostT = 0; o.resetAir();
       this.end(o, 'nitro', 'hit');
-      if (CFG.soundStun > 0) o.fx.stun = { t: 0, T: CFG.soundStun };
       o.hitAt = this.race.time;
       this.race.stats.itemHit(r, o, 'sound', this.race);
       hits.push(o);
     }
     Bus.emit('boom', r, rad, hits);
+  }
+
+  blast(o, e) {
+    // 뒤쪽 상대는 뒤로, 앞쪽 상대는 위로. 원래보다 빨라지지는 않는다 (거리 이득 없음)
+    o.vx = e.back ? -350 * e.p : Math.max(0, e.v0) * (1 - CFG.soundSlow);
+    o.vy = -950 * e.p;
+    o.grounded = false; o.noSnapT = 0.3; o.airTime = 0.01; o.manualAir = true; o.resetAir();
+    if (CFG.soundStun > 0) o.fx.stun = { t: 0, T: CFG.soundStun };
+    Bus.emit('blast', o, e);
   }
 
   // ---------- 큐브: 시간마다 앞쪽에 한 묶음. 개체마다 따로 먹는다 (누가 먹어도 남의 큐브는 그대로) ----------

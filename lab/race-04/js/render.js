@@ -427,6 +427,7 @@ function drawRacer(r, race, focus) {
   const cx = r.x, cy = r.y + vis.lift, rr = R * vis.scale;
   const hue = r.hue, p = race.player;
   ctx.save();
+  if (r.fx.shock) { const q = 5 + 11 * r.fx.shock.t / Math.max(0.01, r.fx.shock.T); ctx.translate(rand(-q, q), rand(-q, q) * 0.6); }   // 부들부들, 터지기 직전일수록 세게
   ctx.globalAlpha = vis.alpha;
   // 플레이어 바닥 표식 (겹쳐도 내 위치를 놓치지 않게)
   if (r.isPlayer && r.alive) {
