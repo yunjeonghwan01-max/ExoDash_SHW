@@ -28,7 +28,7 @@ Firestore → **규칙** 탭에서 이 저장소의 [`firestore.rules`](firestor
 
 ## 운영
 - **랭킹 초기화**
-  - `firebase-config.js`의 `season` 값을 바꿉니다(예: `expo2026` → `expo2026-day2`).
+  - `firebase-config.js`의 `season` 값을 바꿉니다(예: `zivos1` → `zivos2`).
   - 그러면 새 컬렉션 `board_<season>`으로 빈 랭킹이 시작되고, 이전 기록은 DB에 남습니다.
   - 브라우저에서 랭킹 제목을 길게 눌러서는 온라인 기록을 지울 수 없습니다(규칙상 삭제 불가).
 - **장난 기록 지우기:** Firebase 콘솔 → Firestore → `board_<season>` 컬렉션에서 해당 문서를 삭제합니다.

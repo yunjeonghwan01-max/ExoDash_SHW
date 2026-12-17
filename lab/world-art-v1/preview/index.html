@@ -1,0 +1,68 @@
+﻿<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ExoDASH · World Art Studio</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101735;color:#fff;font:600 13px system-ui,sans-serif;overflow:hidden;user-select:none}
+canvas{display:block;width:100vw;height:100dvh;touch-action:manipulation}
+main{transition:opacity .22s}
+.hidden{opacity:0;pointer-events:none;visibility:hidden}
+aside,section{position:fixed;background:#111630e8;box-shadow:0 5px 27px #0c123722;border:1px solid #ffffff30}
+aside{right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));display:flex;align-items:center;border-radius:24px;padding:2px 4px 2px 14px;gap:6px;letter-spacing:1px;font-size:11px;font-variant-numeric:tabular-nums}
+section{left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));border-radius:21px;padding:7px;max-width:98vw}
+nav,footer,article{display:flex;align-items:center;justify-content:center;gap:4px}
+nav{margin-bottom:6px}
+article{padding:0 0 6px;gap:10px}
+[hidden]{display:none}
+button,select{border:none;display:flex;align-items:center;justify-content:center;background:none;font:inherit;color:inherit;cursor:pointer;border-radius:13px;min-height:37px;padding:0 11px;white-space:nowrap}
+button:hover,select:hover{background:#ffffff18}
+nav button{letter-spacing:.8px;font-weight:800;font-size:12px;flex:1}
+nav button::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:7px}
+nav button.on{background:var(--accent);color:#141837}
+nav button.on::before{background:#181b3f}
+footer{border-top:1px solid #ffffff25;padding-top:5px}
+footer button,select,article button{background:#ffffff10}
+button.on{color:#92f7de;background:#5ceacc21}
+select{appearance:auto;padding:4px;width:auto;font-size:12px}
+option{background:#131734}
+input{accent-color:#a7ede5;width:clamp(64px,16vw,149px);height:27px;cursor:pointer}
+output{font-variant-numeric:tabular-nums;width:42px;text-align:center}
+svg{width:17px;height:17px;fill:currentColor}
+@media(max-width:710px),(max-height:440px){
+ body,nav button{font-size:11px}section{bottom:max(5px,env(safe-area-inset-bottom));padding:4px;border-radius:15px}
+ nav{gap:0;margin-bottom:3px}button,select{padding:0 6px;min-height:31px}
+ footer{padding-top:2px}article{padding-bottom:3px}aside{top:6px}
+}
+@media(orientation:landscape) and (max-height:480px){
+ section{left:auto;right:max(8px,env(safe-area-inset-right));transform:none}
+}
+@media(orientation:landscape) and (max-width:600px){
+ nav button::before{display:none}nav button{font-size:10px}
+}
+@media(max-width:510px){nav,footer{flex-wrap:wrap}section{width:96vw}nav button{flex:1 1 30%}}
+</style>
+<canvas aria-label="ExoDASH 월드 아트 미리보기"></canvas>
+<main>
+<aside><span id="fps">— FPS</span>
+<button id="hide" title="HUD 숨기기 · 화면 터치로 복원 (H)" aria-label="HUD 숨기기"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M2 12Q12 -3 22 12Q12 27 2 12ZM3 3L21 21"/><circle cx="12" cy="12" r="3"/></svg></button>
+</aside>
+<section>
+<nav aria-label="바이옴"></nav>
+<article id="gravity" hidden>GRAVITY <button>LOW</button><button>NORMAL</button><button>HIGH</button></article>
+<article id="sky" hidden>고도 <input id="height" aria-label="고도" type="range" min="0" max="1000"><output id="alt"></output><button id="flight">상승 · 하강</button></article>
+<footer>
+<button id="play" title="정지 / 재생 (Space)" aria-label="정지 또는 재생"><svg viewBox="0 0 20 20"><path id="symbol"/></svg></button>
+<input id="rate" aria-label="주행 배속" type="range" min=".1" max="3" step=".1" value="1">
+<output id="value">1.0×</output>
+<button id="track" title="주행 미리보기 (R)">주행 보기</button>
+<select id="quality" aria-label="품질"><option>HIGH</option><option>MEDIUM</option><option>LOW</option></select>
+<button id="full" title="전체 화면 (F)" aria-label="전체 화면"><svg viewBox="0 0 20 20"><path fill="none" stroke="currentColor" stroke-width="2" d="M2 8V2H8M12 2H18V8M18 12V18H12M8 18H2V12"/></svg></button>
+</footer>
+</section>
+</main>
+<script src="../art/renderer.js"></script>
+<script src="track.js"></script>
+<script src="studio.js"></script>
+</html>

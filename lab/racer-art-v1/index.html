@@ -1,0 +1,24 @@
+﻿<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ExoDASH · Racer Art Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f4ef;color:white;font:700 13px system-ui;overflow:hidden}
+canvas{display:block;width:100vw;height:100dvh;touch-action:manipulation}
+nav,footer{position:fixed;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;background:#171731f5;padding:5px;border-radius:32px;box-shadow:0 5px 20px #17162c20}
+nav{top:3vh}footer{bottom:3vh}button,select{color:inherit;background:transparent;border:0;border-radius:25px;font:inherit;cursor:pointer;height:38px;padding:0 14px;white-space:nowrap}
+button:hover,select{background:#ffffff16}button.active{background:#ffe756;color:#191833}option{background:#191833}input{width:10vw;accent-color:#ff59a0}output{width:40px;text-align:center}
+[hidden],.hide{display:none}
+@media(max-height:520px),(max-width:800px){button,select{font-size:11px;height:29px;padding:0 7px}nav,footer{padding:3px;gap:2px}nav{top:5px}footer{bottom:5px}}
+@media(max-width:560px){footer,nav{width:96%;justify-content:center;flex-wrap:wrap}}
+</style>
+<canvas></canvas>
+<div id="ui">
+<nav><button>CHARACTER</button><button>COIN</button><button>RACE</button></nav>
+<footer>
+<button id="pause" title="일시정지 (Space)">Ⅱ</button>
+<select id="style" aria-label="비교"></select>
+<select id="mood" aria-label="표정"></select>
+<select id="bio" aria-label="배경" hidden><option>ORIGINAL</option><option>CITY</option><option>SPACE</option><option>VOLCANO</option><option>SKY</option><option>ICE</option></select>
+<select id="q" aria-label="품질"><option>HIGH</option><option>MEDIUM</option><option>LOW</option></select>
+<input id="speed" type="range" min=".1" max="2" step=".1" value="1" aria-label="재생 속도"><output>1.0×</output>
+<button id="hide" title="화면 터치로 복원">숨김</button></footer></div>
+<script src="world.js"></script><script src="racer.js"></script><script src="studio.js"></script></html>
