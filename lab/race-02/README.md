@@ -12,8 +12,8 @@ LAB 01(`lab/race-01`)은 비교용으로 그대로 남아 있고, 저장 데이�
 | 이름 | 내용 |
 |---|---|
 | BASELINE | LAB 01의 AI와 경쟁 환경 (역할·기억·난이도 변화·결승 연출 OFF) |
-| RACE | 새 주행 AI만. 역할·기억 없음 |
-| PERSONALITY | 역할·기억·성향 강조 |
+| RACE | 새 주행 AI만. 역할·기억·난이도 변화 OFF |
+| PERSONALITY | 새 AI + 역할. 기억·난이도 변화 OFF |
 | FULL | 기본값. 전부 ON |
 | BEGINNER | 초보자 배려 |
 | CHAOS | 공격성·CRASH 강조 |
