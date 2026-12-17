@@ -584,11 +584,11 @@ test('미사일: 실제 굴곡 트랙에서 지면을 따라가고 시간이 지
 test('소리폭탄: 범위 안 여러 명 동시 · 뒤는 뒤로 · 앞은 앞으로 빨라지지 않음 · 범위 밖/시전자 무관 · 내구도 유지', () => {
   const { p, add, use, go, ev } = ilab({ soundRad: 12 });
   const b1 = add('B1', -2650, 1200), b2 = add('B2', -2750, 1200), f1 = add('F1', -2350, 1200), far = add('FAR', -1700, 1200), durs = [b1, b2, f1, far].map(r => r.dur);
-  use(p, 'sound'); go(0.95); const v = f1.vx; assert(f1.grounded); go(0.1); assert(b1.fx.shock && f1.fx.shock && f1.vx === 0 && !far.fx.shock, '경직'); go(0.45);
+  use(p, 'sound'); go(0.95); const v = f1.vx; assert(f1.grounded); go(0.1);
   const hits = [...ev.find(e => e[0] === 'boom')[3]].map(r => r.name).sort(); assert.deepStrictEqual(hits, ['B1', 'B2', 'F1']);
   assert(b1.vx < p.vx - 500 && b2.vx < p.vx - 400, '뒤쪽이 밀려나지 않음'); assert(f1.vx <= v && f1.vx > v * 0.75, `앞 ${v | 0}→${f1.vx | 0}`);
   assert(!f1.grounded && !b1.grounded && p.grounded); assert.deepStrictEqual([b1, b2, f1, far].map(r => r.dur), durs);
-  go(4.5); assert(b1.grounded && !b1.fx.stun && b1.state === 'race', '다시 정상 주행');
+  go(2.4); assert(b1.grounded && !b1.fx.stun && b1.state === 'race', '다시 정상 주행');
 });
 
 test('은신: 뒤에서 오는 CRASH는 그냥 통과 (내구도 · 속도 그대로)', () => {
@@ -670,17 +670,27 @@ test('회귀: 아이템을 쓰지 않으면 LAB 02와 완전히 같은 레이스
 
 // ---------------- LAB 04 AI 아이템 ----------------
 test('회귀: 큐브 · 소리폭탄을 빼면 LAB 03과 완전히 같은 레이스 (플레이어가 나머지 4종 사용 · 100초)', () => {
-  const run = mk => { const g = mk(); if (g.Config.applyItemPreset) g.Config.applyItemPreset('PLAYER ONLY'); Object.assign(g.CFG, { endless: true, cubeFirst: 999 }); const race = new g.Race(414), p = race.player, ids = ['nitro', 'missile', 'bubble', 'stealth']; let used = 0; p.brain = new g.AIBrain(g.mulberry32(3), 'steady');
+  const run = mk => { const g = mk(); if (g.Config.applyItemPreset) g.Config.applyItemPreset('PLAYER ONLY'); Object.assign(g.CFG, { endless: true, cubeFirst: 999, itemSafe: 0 }); const race = new g.Race(414), p = race.player, ids = ['nitro', 'missile', 'bubble', 'stealth']; let used = 0; p.brain = new g.AIBrain(g.mulberry32(3), 'steady');
     for (let i = 0; i < 60 * 100; i++) { p.brain.think(p, race, DT); if (i % 300 === 0) { p.bag = [ids[i / 300 % 4]]; if (race.items.use(p)) used++; } race.update(DT); } assert(used >= 10, '사용 ' + used); return race.racers.map(r => [r.name, r.x, r.y, r.dur].join()).join('|'); };
   assert.strictEqual(run(make), run(require('../../race-03/tests/sim-harness.js')));
 });
 
-test('소리폭탄: 그 자리에 경직 → 펑 하고 높이 튕김 → 떨어진 뒤 1.5초 스턴 (가속 · 점프 · 니트로 불가)', () => {
-  const { race, p, add, use, go, ev } = ilab(), a = add('A', -2650, 1200); let top = 0, land = 0, t = 0, x = 0;
-  use(p, 'sound'); go(0.9); a.fx.nitro = { t: 0, T: 9 }; go(0.15); assert(a.fx.shock && !a.fx.nitro); x = a.x; assert(!race.canCrash({ vx: 9000, boostT: 1 }, a), '굳은 동안 CRASH');
-  go(0.3); assert(a.fx.shock && a.x === x, '제자리에 굳어야 함'); go(0.2); assert(!a.fx.shock && a.fx.stun && a.vx < 0 && a.vy < 0, '튕김');
-  go(6, () => { t += DT; top = Math.max(top, -a.y); if (a.grounded && !land) { land = t; a.fx.nitro = { t: 0, T: 1 }; } if (land && t < land + 1.4) { a.jumpReq = 0.1; assert(a.fx.stun && a.vx < 60 && a.grounded, '스턴 중 움직임 ' + a.vx); } if (t > land + 1.4) a.jumpReq = 0; });
-  assert(land && top > 400, '높이 ' + top); assert(!a.fx.stun && a.vx > 200, '풀린 뒤 가속');
+test('소리폭탄: 높이 날아가고, 떨어진 뒤 0.5초 동안 눌러도 가속되지 않는다 · 니트로도 끊긴다', () => {
+  const { p, add, use, go } = ilab(), a = add('A', -2350, 1200); use(p, 'sound'); go(0.9); a.bag = ['nitro']; a.fx.nitro = { t: 0, T: 5 }; let top = 0, land = 0, v0 = 0, t = 0; go(0.12);
+  assert(a.fx.stun && !a.fx.nitro);
+  go(2.5, () => { t += DT; top = Math.max(top, -a.y); if (a.grounded && !land) { land = t; v0 = a.vx; } if (land && t < land + 0.4) assert(a.vx <= v0 + 1, '스턴 중 가속'); });
+  assert(top > 300, '높이 ' + top); assert(!a.fx.stun && a.vx > v0, '풀린 뒤 가속');
+});
+
+test('저장값: lab04c에서 저장한 소리폭탄 값은 되돌린 기본값으로, 나머지는 유지', () => {
+  const g = make(); Object.assign(g.CFG, { soundShock: 0.45, soundPow: 1.5, soundSlow: 0.5, soundStun: 1.5, soundRad: 20 }); g.Config.save(); g.Config.load();
+  assert.deepStrictEqual([g.CFG.soundPow, g.CFG.soundSlow, g.CFG.soundStun, g.CFG.soundRad, g.CFG.cubeEvery], [1.7, 0.15, 0.5, 20, 20]);
+});
+
+test('연속 피격 방지: 스턴 중 + 풀린 뒤 2초는 미사일도 소리폭탄도 안 맞고, 그 뒤엔 맞는다 · 0이면 끔', () => {
+  for (const safe of [2, 0]) { const { race, p, add, go } = ilab({ itemSafe: safe }), I = race.items, a = add('A', -2350, 1200), hits = () => { let n = 0; const f = a.hitAt; a.hitAt = -50; a.x = p.x + 150; a.y = p.y; I.boom(p); if (a.hitAt > -50) n++; else a.hitAt = f; return n; };
+    assert.strictEqual(hits(), 1); assert.strictEqual(hits(), safe ? 0 : 1, '스턴 중'); if (!safe) continue;
+    for (let i = 0; i < 400 && a.fx.stun; i++) go(1 / 60); assert(!a.fx.stun); go(1.8); assert.strictEqual(hits(), 0, '풀린 뒤 1.8초'); assert(!I.hittable(a, p)); go(0.4); assert.strictEqual(hits(), 1, '2.2초'); }
 });
 
 test('큐브: 개체마다 따로 먹는다 · 한 큐브는 한 번만 · 플레이어가 지나간 뒤에 오는 AI도 먹는다', () => {
@@ -702,7 +712,7 @@ test('큐브: 아주 높이 날거나 탈선 중이어도 8명 모두 먹는다 
 test('확률: 순위 표 그대로 · 역할 가중치는 곱한 뒤 합 100% · 1위는 미사일 0% · 플레이어는 역할 무관', () => {
   const g = make(), race = new g.Race(8), I = race.items, L = race.racers; race.phase = 'run'; L.forEach((r, i) => { r.x = 9000 - i * 100; r.role = null; });
   const at = (r, rank) => { const o = L.filter(q => q !== r); o.splice(rank - 1, 0, r); o.forEach((q, i) => { q.x = 9000 - i * 100; }); return [...I.odds(r)].map(v => +(v * 100).toFixed(6)); }, ai = L.find(r => r.brain);
-  for (const r of [ai, race.player]) { assert.deepStrictEqual(at(r, 1), [15, 45, 0, 25, 15]); assert.deepStrictEqual(at(r, 4), [20, 25, 20, 20, 15]); assert.deepStrictEqual(at(r, 5), [30, 10, 30, 10, 20]); assert.deepStrictEqual(at(r, 6), [40, 5, 25, 5, 25]); assert.deepStrictEqual(at(r, 8), [40, 5, 25, 5, 25]); }
+  for (const r of [ai, race.player]) { assert.deepStrictEqual(at(r, 1), [10, 25, 0, 50, 15]); assert.deepStrictEqual(at(r, 4), [20, 25, 20, 20, 15]); assert.deepStrictEqual(at(r, 5), [30, 10, 30, 10, 20]); assert.deepStrictEqual(at(r, 6), [40, 5, 25, 5, 25]); assert.deepStrictEqual(at(r, 8), [40, 5, 25, 5, 25]); }
   ai.role = 'JOKER'; const w = [40 * 0.8, 5 * 0.5, 25 * 1.4, 5 * 2, 25 * 1.1], s = w.reduce((a, b) => a + b); at(ai, 8).forEach((v, i) => assert(Math.abs(v - w[i] / s * 100) < 1e-4));
   g.CFG.rankOdds = g.CFG.roleOdds = false; assert.deepStrictEqual(at(ai, 1), [20, 20, 20, 20, 20]);
   // 12명 · TOP 6: 뜻이 유지된다

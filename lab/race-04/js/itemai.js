@@ -114,7 +114,7 @@ const ItemAI = {
     if (q.id === 'sound') return this.score.sound(r, race, this.look(r, race)).v > 0.2;
     if (!o) return true;
     const g = (o.x - r.x) / M;
-    return o.alive && !o.shielded && g > 0.5 && g < 70 && (q.id !== 'missile' || this.open(o, r, race));
+    return race.items.hittable(o, r) && g > 0.5 && g < 70 && (q.id !== 'missile' || this.open(o, r, race));
   },
   // 앞 아이템이 통한 것을 보고 다음 것을 잇는다. 상황이 달라지면 그만둔다
   chain(r, race, m) {
@@ -128,7 +128,7 @@ const ItemAI = {
   // ---------- 판단 ----------
   // 이 대상을 아이템으로 노려도 되는가: 무적 · 방금 맞음 · 이미 다른 AI가 노리는 중이면 참는다
   open(o, r, race) {
-    if (!o.alive || o.shielded || (!CFG.aiVsAi && !o.isPlayer) || race.time - o.hitAt < (o.isPlayer ? 5 : 3)) return false;
+    if (!race.items.hittable(o, r) || (!CFG.aiVsAi && !o.isPlayer) || race.time - o.hitAt < (o.isPlayer ? 5 : 3)) return false;
     const n = race.items.aims.filter(a => a.id === o.id && a.by !== r.id && race.time - a.t < 5).length;
     return n < (o.isPlayer && CFG.roundRamp && race.curFin === 0 ? 1 : CFG.itemFocus) && (!o.isPlayer || race.playerOpen(r));
   },
@@ -183,7 +183,7 @@ const ItemAI = {
       if (!q || !ItemAI.open(q.o, r, race)) return { v: 0 };
       let v = 0.28 + 0.35 * p + (q.g < 25 ? 0.12 : 0) + (S.spr && S.spr.out ? 0.22 : S.out ? 0.1 : 0);
       if (CFG.itemRoles) { if (CFG.memory) { const e = b.mem(r, race, q.o); v += Math.min(0.25, 0.2 * e.grudge + 0.05 * e.rivalry); } if (r.role === 'RIVAL' && q.o.isPlayer) v += 0.12; if (r.role === 'JOKER') v += 0.1; }
-      if (q.o.fx.bubble) v *= 0.35; if (q.o.fx.slow) v *= 0.2;
+      if (q.o.fx.bubble) v *= 0.35; if (!race.items.hittable(q.o, r)) v = 0;
       return { v, why: S.spr ? 'finish' : 'shoot', target: q.o };
     },
     sound(r, race, S) {

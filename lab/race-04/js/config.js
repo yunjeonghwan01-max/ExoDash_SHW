@@ -19,6 +19,7 @@ const CFG_SCHEMA = [
   { tab: 'ITEM', key: 'cubeFirst', type: 'range', min: 0, max: 60, step: 1, def: 8, unit: 's', apply: 'live', label: '첫 큐브 시각', desc: '출발 후 첫 큐브가 나오는 시간.' },
   { tab: 'ITEM', key: 'cubeEvery', type: 'range', min: 3, max: 120, step: 1, def: 20, unit: 's', apply: 'live', label: '큐브 출현 주기', desc: '그 다음 큐브까지의 간격. 줄이면 바로 적용된다.' },
   { tab: 'ITEM', key: 'cubeCount', type: 'range', min: 1, max: 4, step: 1, def: 2, unit: '개', apply: 'live', label: '한 번에 나오는 큐브 수', desc: '첫 번째는 바닥, 두 번째는 점프해야 닿는 높이로 번갈아 놓인다.' },
+  { tab: 'ITEM', key: 'itemSafe', type: 'range', min: 0, max: 5, step: 0.5, def: 2, unit: 's', apply: 'live', label: '연속 피격 방지', desc: '아이템에 맞은 효과가 풀린 뒤 이 시간 동안 아이템 공격에 다시 맞지 않는다. 0 = 끔.' },
   { tab: 'ITEM', key: 'itemFix', type: 'select', options: ['RANDOM', 'nitro', 'bubble', 'missile', 'sound', 'stealth'], def: 'RANDOM', apply: 'live', label: '내 큐브에서 나올 아이템', desc: 'RANDOM = 확률대로. 하나를 고르면 항상 그것만.' },
   { tab: 'ITEM', ai: true, key: 'aiCollect', type: 'bool', def: true, apply: 'live', label: 'AI 큐브 획득', desc: 'ON: 모든 AI가 트랙의 큐브에 닿으면 아이템을 얻는다. 큐브는 각자 따로 먹으므로 내 큐브가 사라지지 않는다.' },
   { tab: 'ITEM', ai: true, key: 'aiUse', type: 'bool', def: true, apply: 'live', label: 'AI 아이템 사용', desc: 'OFF: AI가 갖고만 있고 쓰지 않는다.' },
@@ -42,10 +43,9 @@ const CFG_SCHEMA = [
   { tab: 'ITEM', item: 'missile', key: 'missileLife', type: 'range', min: 0.5, max: 8, step: 0.5, def: 3.5, unit: 's', apply: 'live', label: '비행 시간', desc: '아무도 맞히지 못하면 이 시간 뒤 사라진다.' },
   { tab: 'ITEM', item: 'sound', key: 'soundCast', type: 'range', min: 0, max: 2.5, step: 0.05, def: 1, unit: 's', apply: 'live', label: '시전 예고', desc: '네 박자 카운트 뒤에 터진다.' },
   { tab: 'ITEM', item: 'sound', key: 'soundRad', type: 'range', min: 4, max: 40, step: 1, def: 16, unit: 'm', apply: 'live', label: '범위', desc: '화면에 보이는 원이 실제 판정 범위다.' },
-  { tab: 'ITEM', item: 'sound', key: 'soundPow', type: 'range', min: 0.2, max: 3, step: 0.1, def: 2, unit: '×', apply: 'live', label: '밀어내는 힘', desc: '뒤쪽 상대는 뒤로, 앞쪽 상대는 위로 튕긴다 (앞으로 밀어 주지 않음).' },
+  { tab: 'ITEM', item: 'sound', key: 'soundPow', type: 'range', min: 0.2, max: 2.5, step: 0.1, def: 1.7, unit: '×', apply: 'live', label: '밀어내는 힘', desc: '뒤쪽 상대는 뒤로, 앞쪽 상대는 위로 튕긴다 (앞으로 밀어 주지 않음).' },
   { tab: 'ITEM', item: 'sound', key: 'soundSlow', type: 'range', min: 0, max: 0.6, step: 0.05, def: 0.15, apply: 'live', label: '감속 강도', desc: '맞으면 잃는 속도 비율.' },
-  { tab: 'ITEM', item: 'sound', key: 'soundShock', type: 'range', min: 0, max: 1, step: 0.05, def: 0.45, unit: 's', apply: 'live', label: '경직', desc: '맞은 자리에서 부들거리며 굳는 시간. 끝나면 펑 하고 튕겨 나간다.' },
-  { tab: 'ITEM', item: 'sound', key: 'soundStun', type: 'range', min: 0, max: 3, step: 0.05, def: 1.5, unit: 's', apply: 'live', label: '스턴', desc: '날아갔다 떨어진 뒤 가속하지 못하는 시간. 그 착지는 PERFECT 보상도 없다.' },
+  { tab: 'ITEM', item: 'sound', key: 'soundStun', type: 'range', min: 0, max: 2, step: 0.05, def: 0.5, unit: 's', apply: 'live', label: '스턴', desc: '날아갔다 떨어진 뒤 가속하지 못하는 시간. 그 착지는 PERFECT 보상도 없다.' },
   { tab: 'ITEM', item: 'stealth', key: 'stealthDur', type: 'range', min: 0.5, max: 12, step: 0.5, def: 4, unit: 's', apply: 'live', label: '지속시간', desc: '통과 상태 유지 시간. 겹친 채 끝나면 떨어질 때까지 튕기지 않는다.' },
   { tab: 'ITEM', item: 'stealth', key: 'stealthSpd', type: 'range', min: 0, max: 1, step: 0.05, def: 0.25, apply: 'live', label: '추가 가속', desc: '지상 가속력 증가 비율 (0.25 ≈ 최고 속도 약 +10%).' },
   { tab: 'ITEM', item: 'stealth', key: 'stealthBreak', type: 'bool', def: false, apply: 'live', label: '공격 성공 시 해제', desc: 'ON: 은신 중 CRASH에 성공하면 은신이 풀린다.' },
@@ -173,8 +173,8 @@ const Config = {
   load() {
     let d = null;
     try { d = JSON.parse(localStorage.getItem(CFG_KEY) || 'null'); } catch (e) { d = null; }
-    if (d && !('soundStun' in d)) { if (d.cubeEvery === 40) delete d.cubeEvery; if (d.soundPow === 1) delete d.soundPow; }   // 저장된 옛 기본값은 새 기본값으로
-    if (d && !('soundShock' in d)) { if (d.soundPow === 1.7) delete d.soundPow; if (d.soundStun === 0.5) delete d.soundStun; }
+    if (d && !('soundStun' in d)) { if (d.cubeEvery === 40) delete d.cubeEvery; if (d.soundPow === 1) delete d.soundPow; }   // lab04a에 저장된 옛 기본값은 새 기본값으로
+    if (d && 'soundShock' in d) { delete d.soundPow; delete d.soundSlow; delete d.soundStun; }   // lab04c에 저장된 소리폭탄 값은 되돌린 기본값으로
     Object.assign(CFG, this.sanitize(d));
   },
   save() { try { localStorage.setItem(CFG_KEY, JSON.stringify(CFG)); } catch (e) { /* storage blocked */ } },

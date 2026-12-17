@@ -96,7 +96,7 @@ class Race {
   // 속도는 트랙 진행 방향(x) 성분만 비교 → 수직 낙하 속도만으로는 공격이 되지 않는다.
   canCrash(fast, slow) {
     const dv = (fast.vx - slow.vx) * KMH;
-    if (dv <= 0 || slow.fx && (slow.fx.stealth || slow.fx.shock)) return false;   // 은신 · 경직 중인 상대는 부술 수 없다
+    if (dv <= 0 || slow.fx && slow.fx.stealth) return false;   // 은신한 상대는 부술 수 없다
     const boosted = fast.boostT > 0;
     switch (CFG.crashMode) {
       case 'ABSOLUTE': return dv >= CFG.absKmh;
