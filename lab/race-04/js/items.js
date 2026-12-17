@@ -96,9 +96,12 @@ class ItemSystem {
       if (r.cast && (r.cast.t += dt) >= r.cast.T) { const id = r.cast.id; r.cast = null; this.fire(r, id); }
       let th = 1;
       for (const id of Object.keys(r.fx)) {
-        const e = r.fx[id]; e.t += dt;
+        const e = r.fx[id];
+        if (id === 'stun' && !e.down) { if (r.grounded) e.down = true; else { th = 0; continue; } }   // 스턴은 떨어진 순간부터 센다
+        e.t += dt;
         if (e.t >= e.T) { this.end(r, id, 'time'); continue; }
         if (id === 'slow') th *= 0.3;
+        else if (id === 'stun') th = 0;
         else if (id === 'stealth') th *= 1 + CFG.stealthSpd;
         if (ITEMS[id] && ITEMS[id].step && r.state === 'race') ITEMS[id].step(r, this.race, e, dt);
       }
@@ -161,6 +164,8 @@ class ItemSystem {
       o.vx = Math.max(Math.min(v0, 120), Math.min(v0, v0 * (1 - CFG.soundSlow) + push));
       o.vy = Math.min(o.vy, 0) - 950 * p;
       o.grounded = false; o.noSnapT = 0.3; o.airTime = 0.01; o.manualAir = true; o.boostT = 0; o.resetAir();
+      this.end(o, 'nitro', 'hit');
+      if (CFG.soundStun > 0) o.fx.stun = { t: 0, T: CFG.soundStun };
       o.hitAt = this.race.time;
       this.race.stats.itemHit(r, o, 'sound', this.race);
       hits.push(o);
@@ -193,31 +198,28 @@ class ItemSystem {
   // 이 레이서 앞에 있는, 아직 안 먹은 가장 가까운 큐브
   nextCube(r) {
     let b = null;
-    for (const g of this.groups) if (!g.only || g.only === r.id) for (const c of g.list) if (c.x > r.x && !c.taken.has(r.id) && (!b || c.x < b.x)) b = c;
+    for (const g of this.groups) for (const c of g.list) if (c.x > r.x && !c.taken.has(r.id) && (!b || c.x < b.x)) b = c;
     return b;
   }
   moveCubes() {
     const race = this.race, p = race.player;
     if (!CFG.items || race.phase !== 'run') { this.groups = []; return; }
     const due = this.lastCube === undefined ? CFG.cubeFirst : this.lastCube + CFG.cubeEvery; // 설정을 바꾸면 바로 반영된다
-    if ((this.callCube || race.time >= due) && !this.groups.some(g => p.x <= g.endX + 250)) { this.callCube = false; this.lastCube = race.time; this.spawnCubes(0); }
+    if ((this.callCube || race.time >= due) && !this.groups.some(g => p.x <= g.endX + 250)) { this.callCube = false; this.lastCube = race.time; this.spawnCubes(); }
     for (const g of this.groups) for (const c of g.list) for (const r of race.racers) {
-      if (!r.alive || g.only && g.only !== r.id || c.taken.has(r.id) || !this.canCollect(r) || r.bag.length >= BAG_MAX) continue;
-      if (segDist2(c.x, c.y, r.x0, r.y0, r.x, r.y) > (CUBE_R + R) ** 2) continue;
-      c.taken.add(r.id); if (r === p) g.mine = true;
+      if (!r.alive || c.taken.has(r.id) || !this.canCollect(r) || r.bag.length >= BAG_MAX) continue;
+      // 높이는 보지 않는다: 바닥 · 점프 · 높은 공중, 어떤 길로 지나가도 먹는다
+      if (!(r.x0 < c.x && r.x >= c.x) && segDist2(c.x, c.y, r.x0, r.y0, r.x, r.y) > (CUBE_R + R) ** 2) continue;
+      c.taken.add(r.id);
       this.give(r, this.pickItem(r)); Bus.emit('cubeTake', r, c);
     }
-    for (const g of this.groups) if (!g.passed && p.x > g.endX + 250) {
-      g.passed = true;                                // 플레이어가 높이 날아서 하나도 못 먹었으면 조금 앞에 다시 (플레이어 몫만)
-      if (!g.mine && p.bag.length < BAG_MAX && g.tries < 2) { this.spawnCubes(g.tries + 1); break; }
-    }
     // 뒤처진 개체까지 모두 지나간 뒤에 치운다
-    if (this.groups.length) this.groups = this.groups.filter(g => race.racers.some(r => r.alive && this.canCollect(r) && (!g.only || g.only === r.id) && r.x <= g.endX + 250));
+    if (this.groups.length) this.groups = this.groups.filter(g => race.racers.some(r => r.alive && this.canCollect(r) && r.x <= g.endX + 250));
   }
-  spawnCubes(tries) {
+  spawnCubes() {
     const W0 = this.race.world, T = W0.terrain, p = this.race.player, v = Math.max(p.vx, 900);
-    // 가장 앞선 개체보다도 앞에 놓아 모두가 지나가게 한다 (다시 주는 큐브는 플레이어 기준)
-    let front = p.x; if (!tries) for (const r of this.race.racers) if (r.alive && this.canCollect(r)) front = Math.max(front, r.x);
+    // 가장 앞선 개체보다도 앞에 놓아 모두가 지나가게 한다
+    let front = p.x; for (const r of this.race.racers) if (r.alive && this.canCollect(r)) front = Math.max(front, r.x);
     // 완만하고 점프 패드가 없는 곳을 고른다 (공중으로 지나칠 자리 피하기)
     this.race.gen.ensure(front + v * 2 + 7000);
     let x = front + v * 2, best = x, bs = 1e9;
@@ -226,11 +228,11 @@ class ItemSystem {
       if (W0.pads.some(d => d.x2 > x - 1300 && d.x1 < x + 300)) s += 2;
       s += k * 0.02; if (s < bs) { bs = s; best = x; }
     }
-    // 첫 큐브는 바닥(누구나), 다음은 점프 높이(노리는 사람), 번갈아 배치. 간격은 점프 한 번의 정점에 맞춘다
+    // 바닥과 점프 높이에 번갈아 배치. 간격은 점프 한 번의 정점에 맞춘다
     const g = G * 1.3, up = CFG.manualJump ? Math.min(260, CFG.jumpPower ** 2 / (2 * g)) : 0, gap = clamp(v * CFG.jumpPower / g, 320, 1100);
     const list = [];
     for (let i = 0; i < CFG.cubeCount; i++) { const cx = best + i * gap; list.push({ x: cx, y: T.heightAt(cx) - 48 - (i % 2 ? up : 0), taken: new Set() }); }
-    const group = { list, tries, only: tries ? p.id : 0, mine: false, passed: false, endX: list[list.length - 1].x };
+    const group = { list, endX: list[list.length - 1].x };
     this.groups.push(group); Bus.emit('cubes', group);
   }
 }
