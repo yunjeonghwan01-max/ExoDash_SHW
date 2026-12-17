@@ -116,7 +116,7 @@ Bus.on('finish', (r, pos, q, f, exempt) => {
   }
   if (exempt && CFG.rankElim && !CFG.endless) {      // 순위 밖: 하트 하나로 버틴다
     banner('♥ −1', `${ordinal(pos).toUpperCase()} · TOP ${CFG.surviveRank} 밖! 남은 하트 ${p.dur}개${p.dur === 1 ? ' — 마지막 기회' : ''}`, '#ff4f6a', 2.2);
-    flash('#ff3b5c', 0.4); FX.shake += 16; buzz([60, 40, 60]); sfx('hurt'); burst(r.x, r.y, 26, { min: 200, max: 900, cols: ['#ff4f6a', '#ff9aac', '#fff'], type: 'shard', size: 10, g: 1200, drag: 1, life: 1 }); return;
+    flash('#ff3b5c', 0.4); FX.shake += 16; buzz([60, 40, 60]); sfx('heartLoss'); burst(r.x, r.y, 26, { min: 200, max: 900, cols: ['#ff4f6a', '#ff9aac', '#fff'], type: 'shard', size: 10, g: 1200, drag: 1, life: 1 }); return;
   }
   if (exempt) { banner(ordinal(pos).toUpperCase() + ' · 탈락 면제', '순위 탈락 OFF / 무한 생존 모드', '#ffd84a', 1.6); return; }
   if (!q) return;                                    // 탈락 연출은 playerOut
