@@ -10,6 +10,7 @@ const CFG_SCHEMA = [
   { tab: 'RACE', key: 'roundLen', type: 'range', min: 600, max: 5000, step: 50, def: 1900, unit: 'm', apply: 'next', label: '라운드 길이', desc: '결승선 사이 거리. 아직 만들어지지 않은 결승선부터 적용 (약 300m 앞까지는 이미 생성됨).' },
   { tab: 'RACE', key: 'surviveRank', type: 'range', min: 1, max: 15, step: 1, def: 5, apply: 'live', label: '생존 가능 순위', desc: '결승선을 이 순위 안에 통과하면 안전. 이 인원이 통과하는 순간 나머지는 순위 밖 (나는 하트 −1, AI는 새 경쟁자로 교체).' },
   { tab: 'RACE', key: 'rankOut', type: 'bool', def: false, apply: 'live', label: '순위 밖이면 즉시 탈락', desc: 'OFF(기본): 순위 밖으로 들어오면 하트 1개를 잃고 계속 달린다. 마지막 하트였다면 탈락. ON: 예전 규칙.' },
+  { tab: 'RACE', key: 'rankSafe', type: 'range', min: 0, max: 8, step: 0.5, def: 4, unit: 's', apply: 'live', label: '하트 잃은 뒤 보호', desc: '순위 밖으로 하트를 잃은 직후 이 시간 동안 CRASH · 몸싸움 · 공격 아이템에 맞지 않는다 (나도 들이받지 못한다). 0 = 없음.' },
   { tab: 'RACE', key: 'rankElim', adv: true, type: 'bool', def: true, apply: 'live', label: '순위 벌칙 (플레이어)', desc: 'OFF: 플레이어는 결승선 순위로 하트를 잃거나 탈락하지 않는다. AI 탈락·보충은 그대로.' },
   { tab: 'RACE', key: 'endless', adv: true, type: 'bool', def: false, apply: 'live', label: '무한 생존 테스트', desc: '플레이어는 순위·CRASH 어떤 이유로도 탈락하지 않는다 (내구도 1에서 멈춤). 장시간 관찰용.' },
 

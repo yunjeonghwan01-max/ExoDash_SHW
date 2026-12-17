@@ -388,7 +388,7 @@ function updateHats(race) {
   }
 }
 function hatScale() { return clamp(0.75 / View.eff(), 1, 1.15); }
-function hatH(r) { return !RAon() && r.alive && (r === Hat.crown || r === Hat.ears) ? 28 * hatScale() : 0; }
+function hatH(r) { return r.alive && (r === Hat.crown || r === Hat.ears) ? 28 * hatScale() : 0; }
 // 고양이: 귀와 꼬리는 몸통 뒤(몸에서 자라난 것처럼), 수염은 몸통 앞
 function drawCatBack(r, cx, cy, rr) {
   if (r !== Hat.ears || !hatH(r)) return;
@@ -474,8 +474,8 @@ function drawRacer(r, race, focus, visible) {
   }
   ctx.globalCompositeOperation = 'source-over';
   const z = race.zoneOf(r);
-  if (!RAon() || !RA.body(ctx, r, rr, path, vis.lift, visible, { biome: z ? z.biome : 'ORIGINAL', terrain: T })) {
   drawCatBack(r, cx, cy, rr);
+  if (!RAon() || !RA.body(ctx, r, rr, path, vis.lift, visible, { biome: z ? z.biome : 'ORIGINAL', terrain: T })) {
   // 몸통 (셀 셰이딩)
   const flash = r.hitFlash;
   ctx.fillStyle = flash > 0 ? `hsl(${hue},40%,${34 + 50 * flash}%)` : `hsl(${hue},85%,34%)`; ctx.fill(path);
@@ -504,8 +504,8 @@ function drawRacer(r, race, focus, visible) {
   ctx.lineJoin = 'round';
   if (r.isPlayer) { ctx.lineWidth = 9; ctx.strokeStyle = '#ffffff'; ctx.stroke(path); ctx.lineWidth = 3.5; ctx.strokeStyle = '#1a0630'; ctx.stroke(path); }
   else { ctx.lineWidth = 4; ctx.strokeStyle = `hsl(${hue},80%,18%)`; ctx.stroke(path); }
-  drawHat(r, cx, cy, rr);
   }
+  drawHat(r, cx, cy, rr);
   // 무적/보호 실드
   if ((r.invT > 0 || r.ghostT > 0) && r.alive) {
     ctx.globalCompositeOperation = 'lighter';
@@ -669,7 +669,7 @@ function renderWorld(race) {
   drawCubes(race, vb);
   drawCoins(race, vb);
   // 그리기 순서: 탈선(뒤 레인) → 다른 레이서 → 플레이어 (어떤 상황에서도 맨 위)
-  if (!RAon()) updateHats(race);
+  updateHats(race);
   const vis = race.racers.filter(r => r.x > vb.l - 200 && r.x < vb.r + 200);
   vis.sort((a, b) => (a.isPlayer - b.isPlayer) || ((b.state === 'derail') - (a.state === 'derail')));
   for (const r of vis) drawTrail(r);

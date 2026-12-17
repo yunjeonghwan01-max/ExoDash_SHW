@@ -301,7 +301,9 @@ class Race {
     if (!CFG.rankElim || CFG.endless) return true;
     if (CFG.rankOut) return false;
     r.dur--; r.hitFlash = 1;
-    return r.dur > 0;
+    if (r.dur <= 0) return false;
+    r.invT = Math.max(r.invT, CFG.rankSafe);
+    return true;
   }
   crossFinish(f, r, frac) {
     const pos = f.order.length + 1;
