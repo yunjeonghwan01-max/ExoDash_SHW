@@ -19,17 +19,17 @@
     if (mode === 'new' || (mode === 'auto' && !CFG.seedLock)) Config.set('seed', newSeed());
     return CFG.seed;
   }
-  function startRace(mode = 'auto') {
+  function startRace(mode = 'auto', first) {         // first: LAB에서 고른 시작 바이옴 (카운트다운도 짧게)
     const seed = pickSeed(mode);
-    race = new Race(seed);
+    race = new Race(seed, first); if (first) race.countdown = Math.min(race.countdown, 1);
     race.presetName = CFG.preset;
     LAB.race = race;
-    FX.reset(); IFX.booms.length = 0; Final.reset(); LAB.outText = ''; View.reset(race.player); View.update(0.016, race);
+    FX.reset(); IFX.booms.length = 0; CoinFX.reset(); Final.reset(); LAB.outText = ''; View.reset(race.player); View.update(0.016, race);
     holdPointers.clear(); keyHold = false; resultShown = false; lastCount = 4;
     LAB.state = 'play'; show(null); setHud(true);
     if (CFG.sound) { Sfx.init(); Sfx.bgm(true); }
   }
-  LAB.restart = mode => { Sfx.init(); startRace(mode); };
+  LAB.restart = (mode, first) => { Sfx.init(); startRace(mode, first); };
 
   // ---------- 결과 기록 ----------
   LAB.exportRecord = () => {
@@ -60,6 +60,8 @@
       `접촉 ${s.contacts && s.contacts.all}(나 ${s.contacts && s.contacts.player}) · CRASH 승 ${s.crash && s.crash.win}/패 ${s.crash && s.crash.lose} · 연속피격 ${s.crash && s.crash.chainHits} · 파괴(전체) ${s.crash && s.crash.breaksAll} · 피격 후 손실 ${s.avgLossAfterCrashM}m · 순위하락 ${s.avgRankDropAfterCrash}`,
       s.item ? `아이템: ${c.items ? 'ON' : 'OFF'} (첫 큐브 ${c.cubeFirst}s · 주기 ${c.cubeEvery}s${c.itemInf ? ' · 무제한' : ''}) · 큐브 ${s.item.cubes} · 사용 ${Object.entries(s.item.used).map(([k, n]) => ITEMS[k].label + n).join(' ') || '-'} · 명중 미사일 ${s.item.hits.missile}/소리 ${s.item.hits.sound} · 방어 ${s.item.blocks} · CRASH 연계 니트로 ${s.item.crashWith.nitro}/미사일 ${s.item.crashWith.missile}/은신 ${s.item.crashWith.stealth}` : '',
       `AI 아이템: 프리셋 ${rec.itemPreset} · 획득 ${c.aiCollect ? 'ON' : 'OFF'} 사용 ${c.aiUse ? 'ON' : 'OFF'} · 순위확률 ${c.rankOdds ? 'ON' : 'OFF'} 역할가중치 ${c.roleOdds ? 'ON' : 'OFF'} 역할전략 ${c.itemRoles ? 'ON' : 'OFF'} · 적극성 ×${c.itemAct} 공격 ×${c.itemAtk} 연계 ×${c.itemCombo} 반응 ×${c.itemReact} 집중제한 ${c.itemFocus}`,
+      s.coin ? `코인: ${c.coins ? 'ON' : 'OFF'} (최대 +${Math.round(c.coinBonus * 100)}% · 밀도 ×${c.coinDensity} · 자석 ${c.coinMag}px) · 보유 ${s.coin.held} · 누적 ${s.coin.got} · 약탈 ${s.coin.stole} · 잃음 ${s.coin.lost} · 라운드별 [${s.coin.byRound}] · AI 평균 보유 ${s.coin.aiHeldAvg}` : '',
+      `바이옴: ${c.biomes ? biomeLines(s).join(' | ') || '-' : 'OFF'}`,
       ...(s.itemAll ? itemReport(s).map(([k, v]) => k + ': ' + v) : []),
       `착지: PERFECT ${s.perfectRate}% (AI ${s.aiPerfectRate}%) · 수동점프 ${s.manualJumps}회 · 라운드: ${(s.rounds || []).map(x => x.pos + '/' + x.of).join(' ')}`,
       `접촉 속도차 분포(km/h ${(s.dvBucketsKmh || []).join(',')}): 전체 [${s.dvAll}] / CRASH [${s.dvCrash}]`,
@@ -80,6 +82,7 @@
       ['통과 결승선', s.finishesPassed], ['플레이 시간', s.playTimeSec + 's'], ['평균 / 최고', s.avgKmh + ' / ' + s.maxKmh],
       ['평균 순위', s.avgRank], ['추월 / 피추월', s.overtakes + ' / ' + s.overtaken], ['CRASH 승 / 패', s.crash.win + ' / ' + s.crash.lose],
       ['PERFECT', s.perfectRate + '%'], ['접촉', s.contacts.player], ['수동 점프', s.manualJumps], ['몸싸움 / 근접', (s.body ? s.body.playerBumps : 0) + ' / ' + (s.body ? s.body.nearMiss : 0)],
+      ['코인 보유 / 누적', s.coin.held + ' / ' + s.coin.got], ['약탈 / 잃음', s.coin.stole + ' / ' + s.coin.lost],
       ['아이템 사용', Object.values(s.item.used).reduce((a, b) => a + b, 0)], ['아이템 → CRASH', s.item.crashWith.nitro + s.item.crashWith.missile + s.item.crashWith.stealth],
     ];
     $('resGrid').innerHTML = items.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('');
@@ -187,6 +190,7 @@
     if (!running) dt = 0;
     if (FX.hitstop > 0) { FX.hitstop -= rdt; dt = 0; }
     if (FX.slowT > 0) { FX.slowT -= rdt; dt *= FX.slowScale; }
+    Art.dt = dt;
     if (race) {
       if (autopilot && race.player.alive && LAB.state === 'play') autopilot.think(race.player, race, dt || 1 / 60);
       else race.player.holding = input.down && LAB.state === 'play';
@@ -206,7 +210,7 @@
   window.addEventListener('resize', () => setTimeout(measureJump, 50));
   function render(rdt) {
     refreshItems();
-    if (!race) { ctx.setTransform(DPR, 0, 0, DPR, 0, 0); drawSky(SKY_HUE); drawParallax(SKY_HUE); return; }
+    if (!race) { ctx.setTransform(DPR, 0, 0, DPR, 0, 0); Art.read(null, 0); if (!Art.call('drawBackground')) { drawSky(SKY_HUE); drawParallax(SKY_HUE); } return; }
     renderWorld(race);
     withSafe(() => { if (LAB.state !== 'title') drawHUD(race, rdt); });
   }
@@ -244,7 +248,7 @@
   // ---------- 테스트 / 디버그 API ----------
   window.RaceLab = {
     get race() { return race; }, get state() { return LAB.state; }, CFG, Config, Bus, FX, View,
-    start(mode = 'auto') { startRace(mode); },
+    start(mode = 'auto', first) { startRace(mode, first); }, Art, CoinFX,
     hold(v) { keyHold = !!v; }, jump: requestJump, useItem, swapItem, giveItem, ITEMS, ItemAI, itemThreats,
     autopilot(on, persona = 'steady') { autopilot = on ? new AIBrain(mulberry32(99), persona) : null; if (autopilot) autopilot.startDelay = 0; },
     holdPointers,

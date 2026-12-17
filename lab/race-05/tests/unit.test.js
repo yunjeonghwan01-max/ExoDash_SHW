@@ -797,7 +797,7 @@ test('공중에서 바이옴 경계를 넘어도 위치 · 속도가 이어진�
 test('SKY: 최고점 뒤로 결승선까지 한 번도 오르지 않는다 · 모두 정상에 도착 · 고도 1→0', () => {
   for (const s of [1, 2, 3, 4, 5, 6, 7, 8]) { const { race, p } = solo('SKY', {}, s), z = race.world.zones[0], T = race.world.terrain, E = race.world.env; assert(z.endY > z.peakY + 3000);
     for (let x = z.peakX + 10; x < z.x1 + 500; x += 10) assert(T.heightAt(x) >= T.heightAt(x - 10) - 0.01, 'x=' + (x - z.peakX));
-    assert(E.altitude(z.peakX, z.peakY) === 1 && E.altitude(z.x1 - 1, T.heightAt(z.x1)) < 0.02);
+    assert(E.altitude(z.peakX, z.peakY) === 1 && E.altitude(z.x1 - 1, T.heightAt(z.x1)) < 0.02 && E.altitude(3000, T.heightAt(3000) - 26) < 0.02);
     p.vx = 300; let t = 0, top = 0; while (p.x < z.peakX && t < 12) { p.holding = true; race.update(DT); t += DT; top = Math.max(top, p.vx); } assert(t < 8, '정상까지 ' + t.toFixed(1)); }
 });
 

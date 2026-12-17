@@ -41,6 +41,7 @@
       <div><b>착지 직전에 떼기</b> PERFECT → 가속 + <span class="hl">⚡ CRASH POWER</span></div>
       <div><b>W · ↑ · JUMP 버튼</b> 수동 점프 (지상) — 뒤에서 오는 강자를 뛰어넘기</div>
       <div><b>아이템 큐브</b> 두 개까지 보관 · <b>E</b>(큰 칸) 사용 · <b>Q</b>(작은 칸) 순서 바꾸기 · <span class="hl">상대도 쓴다!</span></div>
+      <div><b>결승선마다 새로운 바이옴</b> · <span class="hl">코인</span>을 모으면 빨라지고 CRASH하면 빼앗는다</div>
       <div><b>결승선을 TOP 4 안에 통과</b>하면 다음 레이스, 아니면 탈락</div>
       <div><b>⚡ 상태로 들이받으면</b> CRASH! 상대 내구도 −1 · 0이면 탈락</div>
     </div>
@@ -48,7 +49,7 @@
     <button id="btnStart" class="btn btn-play">START</button>
     <button id="btnTitleLab" class="btn-mini">⚙ LAB 설정</button>
     <div id="titleMeta" class="meta"></div>
-    <div class="meta"><span id="buildTag"></span> · <a href="../race-01/">LAB 01</a> · <a href="../race-02/">LAB 02</a> · <a href="../race-03/">LAB 03</a> · <a href="../../">전시 버전</a> (기록·설정 분리, 온라인 랭킹 미등록)</div>
+    <div class="meta"><span id="buildTag"></span> · <a href="../race-01/">LAB 01</a> · <a href="../race-02/">LAB 02</a> · <a href="../race-03/">LAB 03</a> · <a href="../race-04/">LAB 04</a> · <a href="../../">전시 버전</a> (기록·설정 분리, 온라인 랭킹 미등록)</div>
   </div>
 </div>
 
@@ -108,21 +109,26 @@
 <div id="toast" class="toast"></div>
 <div id="rotateHint" class="rotate-hint">📱↻ 가로 화면을 권장합니다 <small>(탭해서 닫기)</small></div>
 
+<!-- Codex 배경 아트 (lab/world-art-v1/art/renderer.js 원본 그대로). 없어도 게임은 기본 배경으로 돌아간다 -->
+<script src="art/renderer.js?v=20261218-lab05a"></script>
 <!-- ?v= 는 캐시 무효화용. 코드를 바꾸면 BUILD 와 version.json 을 함께 올린다 -->
 <script src="js/util.js?v=20261218-lab05a" data-build="20261218-lab05a"></script>
 <script src="js/config.js?v=20261218-lab05a"></script>
 <script src="js/track.js?v=20261218-lab05a"></script>
+<script src="js/biome.js?v=20261218-lab05a"></script>
 <script src="js/racer.js?v=20261218-lab05a"></script>
 <script src="js/ai.js?v=20261218-lab05a"></script>
 <script src="js/brain.js?v=20261218-lab05a"></script>
 <script src="js/stats.js?v=20261218-lab05a"></script>
 <script src="js/items.js?v=20261218-lab05a"></script>
 <script src="js/itemai.js?v=20261218-lab05a"></script>
+<script src="js/coins.js?v=20261218-lab05a"></script>
 <script src="js/race.js?v=20261218-lab05a"></script>
 <script src="js/audio.js?v=20261218-lab05a"></script>
 <script src="js/render.js?v=20261218-lab05a"></script>
 <script src="js/fx.js?v=20261218-lab05a"></script>
 <script src="js/itemfx.js?v=20261218-lab05a"></script>
+<script src="js/biomefx.js?v=20261218-lab05a"></script>
 <script src="js/hud.js?v=20261218-lab05a"></script>
 <script src="js/final.js?v=20261218-lab05a"></script>
 <script src="js/panel.js?v=20261218-lab05a"></script>

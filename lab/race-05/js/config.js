@@ -55,6 +55,7 @@ const CFG_SCHEMA = [
   { tab: 'BIOME', key: 'biomeForce', type: 'select', options: ['AUTO', 'ORIGINAL', 'CITY', 'SPACE', 'VOLCANO', 'SKY', 'ICE'], def: 'AUTO', apply: 'next', label: '바이옴 강제', desc: 'AUTO = R1 ORIGINAL 뒤 섞인 순서. 하나를 고르면 앞으로 만들어지는 라운드가 모두 그 바이옴.' },
   { tab: 'BIOME', key: 'biomeShuffle', type: 'bool', def: true, apply: 'next', label: '바이옴 셔플', desc: 'OFF면 ORIGINAL → CITY → SPACE → VOLCANO → SKY → ICE 순서로 돈다.' },
   { tab: 'BIOME', key: 'art', type: 'bool', def: true, apply: 'live', label: '바이옴 그래픽 모듈', desc: 'Codex가 만든 ExoWorldArt. OFF이거나 모듈이 없으면 기본 배경으로 달린다.' },
+  { tab: 'BIOME', key: 'artQuality', type: 'select', options: ['AUTO', 'HIGH', 'MEDIUM', 'LOW'], def: 'AUTO', apply: 'live', label: '배경 품질', desc: 'AUTO = PC는 HIGH, 터치 기기는 MEDIUM. 휴대폰이 버벅이면 LOW.' },
   { tab: 'BIOME', bio: 'CITY', key: 'gimCity', type: 'bool', def: true, apply: 'live', label: '감속 발판', desc: 'OFF면 감속 발판을 밟아도 느려지지 않는다.' },
   { tab: 'BIOME', bio: 'CITY', key: 'cityBrake', type: 'range', min: 0, max: 0.6, step: 0.02, def: 0.22, apply: 'live', label: '감속 강도', desc: '감속 발판 한 번에 잃는 속도 비율 (0.3초에 걸쳐).' },
   { tab: 'BIOME', bio: 'SPACE', key: 'gimSpace', type: 'bool', def: true, apply: 'live', label: '중력 조작', desc: 'OFF면 지형은 그대로, 중력은 보통.' },

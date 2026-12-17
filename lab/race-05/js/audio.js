@@ -120,6 +120,13 @@ const Sfx = (() => {
     pass(up) { tone(up ? 620 : 520, 0.09, 'triangle', 0.09, up ? 930 : 350); },
     threat() { tone(1320, 0.06, 'square', 0.035); tone(990, 0.06, 'square', 0.03, null, 0.07); },
     spawn(v = 1) { tone(300, 0.3, 'sine', 0.08 * v, 900); noise(0.3, 0.12 * v, 2000, 'bandpass', 6000); },
+    // ---------- LAB 05 ----------
+    coin(i, v = 1) { const f = 988 * Math.pow(2, Math.min(i, 24) / 12); tone(f, 0.05, 'square', 0.035 * v); tone(f * 1.335, 0.2, 'triangle', 0.1 * v, null, 0.045); },   // i가 커질수록 반음씩 올라간다
+    loot(all) { [0, 3, 7, 12].forEach((s, i) => tone(1568 * Math.pow(2, s / 12), 0.12, 'triangle', 0.09, null, 0.02 + i * 0.02)); noise(all ? 0.6 : 0.3, 0.2, 6500, 'highpass', 2500, 0.02); },
+    slow(v = 1) { noise(0.35, 0.28 * v, 2600, 'bandpass', 500); tone(420, 0.32, 'sawtooth', 0.08 * v, 110); },
+    crater(hot, v = 1) { if (hot) { noise(0.9, 0.55 * v, 300, 'lowpass', 3500); tone(70, 0.8, 'sine', 0.6 * v, 260); tone(200, 0.6, 'sawtooth', 0.1 * v, 1300); } else { noise(0.45, 0.6 * v, 900, 'lowpass', 80); tone(120, 0.35, 'sine', 0.5 * v, 35); } },
+    gravity(low) { tone(low ? 220 : 520, 0.7, 'sine', 0.16, low ? 660 : 90); tone(low ? 330 : 390, 0.7, 'triangle', 0.07, low ? 990 : 65, 0.05); },
+    biome() { [0, 5, 9, 12].forEach((s, i) => tone(523 * Math.pow(2, s / 12), 0.35, 'triangle', 0.08, null, i * 0.07)); noise(0.8, 0.14, 600, 'bandpass', 4500); },
     // ---------- LAB 03 아이템 ----------
     cube(v = 1) { [0, 7, 12].forEach((s, i) => tone(880 * Math.pow(2, s / 12), 0.16, 'triangle', 0.08 * v, null, i * 0.07)); },
     itemGet(v = 1) { [0, 4, 7, 12, 16].forEach((s, i) => tone(784 * Math.pow(2, s / 12), 0.14, 'square', 0.05 * v, null, i * 0.045)); noise(0.2, 0.1 * v, 6000, 'highpass'); },

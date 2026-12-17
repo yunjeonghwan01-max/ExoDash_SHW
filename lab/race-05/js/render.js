@@ -92,7 +92,7 @@ const View = {
     const leadT = clamp(f.vx * 0.3, -150, 700) * (f.alive ? 1 : 0) + (W / z) * 0.06;
     cam.lead += (leadT - cam.lead) * Math.min(1, dt * 2.5);
     cam.x = f.x + cam.lead;
-    const ty = f.y - (H / z) * 0.06 + clamp(f.vy * 0.14, -200, 260);
+    const ty = f.y - (H / z) * (f.env.lift ? 0.3 : 0.06) + clamp(f.vy * 0.14, -200, 260);   // SKY 상승: 하늘이 보이게 올려다본다
     cam.y += (ty - cam.y) * Math.min(1, dt * 5);
     const lim = (H / z) * 0.34;
     if (f.y - cam.y > lim) cam.y = f.y - lim;
@@ -113,9 +113,7 @@ const View = {
 // ---------------- 배경 ----------------
 function drawSky(hue) {
   const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, `hsl(${hue},70%,80%)`);
-  g.addColorStop(0.55, `hsl(${(hue + 30) % 360},80%,86%)`);
-  g.addColorStop(1, `hsl(${(hue + 60) % 360},90%,90%)`);
+  blendLook(skyOf, hue).forEach((c, i) => g.addColorStop([0, 0.55, 1][i], css(c)));
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#fff';
   for (const s of STARS) {
@@ -140,13 +138,13 @@ function drawParallax(hue) {
     ctx.beginPath(); ctx.moveTo(0, H);
     for (let sx = 0; sx <= W + 24; sx += 24) ctx.lineTo(sx, H * L.base + ridge(sx + View.bgOff[L.i], L.seed) * H * L.amp + yo);
     ctx.lineTo(W, H); ctx.closePath();
-    ctx.fillStyle = `hsl(${(hue + L.hs * 0.3) % 360},55%,${L.l}%)`; ctx.fill();
+    ctx.fillStyle = css(blendLook(farOf, hue, L.i)); ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2; ctx.stroke();
   }
 }
 
 // ---------------- 트랙 ----------------
-function drawTerrain(T, vb, hue) {
+function drawTerrain(T, vb, hue, world) {          // world: 바이옴이 켜져 있으면 위치마다 다른 색
   const ys = T.ys, lo = T.offset;
   const i0 = Math.max(lo, Math.floor(vb.l / STEP) - 1), i1 = Math.min(lo + ys.length - 1, Math.ceil(vb.r / STEP) + 1);
   if (i1 <= i0) return;
@@ -160,22 +158,24 @@ function drawTerrain(T, vb, hue) {
   fill.lineTo(i1 * STEP, bottom); fill.lineTo(i0 * STEP, bottom); fill.closePath();
   const gr = ctx.createLinearGradient(vb.l, 0, vb.r, 0);
   for (let k = 0; k <= 6; k++) { const x = vb.l + (vb.r - vb.l) * k / 6; gr.addColorStop(k / 6, `hsl(${(gh + Math.sin(x * 0.0015) * 20 + 360) % 360},55%,${72 + Math.sin(x * 0.0021) * 4}%)`); }
-  ctx.fillStyle = gr; ctx.fill(fill);
+  const B = world.env;
+  ctx.fillStyle = B ? groundGrad(world, vb, 'top') : gr; ctx.fill(fill);
+  if (B) { const d = ctx.createLinearGradient(0, minY, 0, Math.max(minY + 700, Math.min(bottom, vb.b))), c = BIOME_LOOK[B.zoneAt((vb.l + vb.r) / 2).biome].low; d.addColorStop(0, css(c, 0)); d.addColorStop(1, css(c, 0.95)); ctx.fillStyle = d; ctx.fill(fill); }
   ctx.save(); ctx.clip(fill);
-  ctx.fillStyle = 'rgba(255,255,255,0.2)';
+  ctx.fillStyle = B ? 'rgba(255,255,255,0.13)' : 'rgba(255,255,255,0.2)';
   const sw = 180, k0 = Math.floor((vb.l - 600) / sw), k1 = Math.ceil(vb.r / sw);
   ctx.beginPath();
   for (let k = k0; k <= k1; k += 2) { const x = k * sw; ctx.moveTo(x, minY - 60); ctx.lineTo(x + 80, minY - 60); ctx.lineTo(x + 80 - 600, bottom); ctx.lineTo(x - 600, bottom); ctx.closePath(); }
   ctx.fill();
   ctx.lineJoin = 'round';
-  ctx.translate(0, 34); ctx.strokeStyle = `hsla(${gh},70%,90%,0.6)`; ctx.lineWidth = 20; ctx.stroke(surf);
-  ctx.translate(0, 44); ctx.strokeStyle = `hsla(${gh},45%,55%,0.3)`; ctx.lineWidth = 12; ctx.stroke(surf);
+  ctx.translate(0, 34); ctx.strokeStyle = B ? 'rgba(255,255,255,0.32)' : `hsla(${gh},70%,90%,0.6)`; ctx.lineWidth = 20; ctx.stroke(surf);
+  ctx.translate(0, 44); ctx.strokeStyle = B ? groundGrad(world, vb, 'low', 0.4) : `hsla(${gh},45%,55%,0.3)`; ctx.lineWidth = 12; ctx.stroke(surf);
   ctx.restore();
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   ctx.globalCompositeOperation = 'lighter';
-  ctx.strokeStyle = `hsla(${gh},80%,70%,0.25)`; ctx.lineWidth = 30; ctx.stroke(surf);
+  ctx.strokeStyle = B ? groundGrad(world, vb, 'edge', 0.25) : `hsla(${gh},80%,70%,0.25)`; ctx.lineWidth = 30; ctx.stroke(surf);
   ctx.globalCompositeOperation = 'source-over';
-  ctx.strokeStyle = `hsl(${gh},60%,48%)`; ctx.lineWidth = 9; ctx.stroke(surf);
+  ctx.strokeStyle = B ? groundGrad(world, vb, 'edge') : `hsl(${gh},60%,48%)`; ctx.lineWidth = 9; ctx.stroke(surf);
   ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(surf);
   const ps = 240, p0 = Math.floor(vb.l / ps), p1 = Math.ceil(vb.r / ps);
   for (let k = p0; k <= p1; k++) {
@@ -190,7 +190,8 @@ function drawPads(world, vb, playerId) {
   const T = world.terrain;
   for (const pd of world.pads) {
     if (pd.x2 < vb.l || pd.x1 > vb.r) continue;
-    const col = pd.type === 'speed' ? '#2bf0ff' : '#ff2bd6';
+    const col = pd.type === 'speed' ? '#2bf0ff' : pd.type === 'slow' ? '#ff3020' : '#ff2bd6';
+    if (pd.type === 'slow' && !CFG.gimCity) continue;
     const a = pd.used.has(playerId) ? 0.4 : 1;
     ctx.save(); ctx.globalAlpha = a; ctx.lineCap = 'round';
     ctx.beginPath();
@@ -199,17 +200,18 @@ function drawPads(world, vb, playerId) {
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = a; ctx.lineWidth = 14; ctx.stroke();
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
     ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = 6;
-    const shift = (View.time * (pd.type === 'speed' ? 260 : 120)) % 40;
+    const shift = pd.type === 'slow' ? 40 - (View.time * 60) % 40 : (View.time * (pd.type === 'speed' ? 260 : 120)) % 40;
     for (let x = pd.x1 + shift; x < pd.x2; x += 40) {
       const y = T.heightAt(x), ang = Math.atan(T.slopeAt(x));
       ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.beginPath();
       if (pd.type === 'speed') { ctx.moveTo(-8, -30); ctx.lineTo(6, -20); ctx.lineTo(-8, -10); }
+      else if (pd.type === 'slow') { ctx.moveTo(8, -30); ctx.lineTo(-6, -20); ctx.lineTo(8, -10); }
       else { ctx.moveTo(-10, -14); ctx.lineTo(0, -28); ctx.lineTo(10, -14); }
       ctx.stroke(); ctx.restore();
     }
     const cx = (pd.x1 + pd.x2) / 2, cy = T.heightAt(cx) - 70 + Math.sin(View.time * 6) * 6;
     ctx.font = `26px ${F_NUM}`; ctx.textAlign = 'center'; ctx.lineWidth = 6; ctx.strokeStyle = '#1a0630';
-    const label = pd.type === 'speed' ? 'BOOST' : 'JUMP';
+    const label = pd.type === 'speed' ? 'BOOST' : pd.type === 'slow' ? '◀ SLOW' : 'JUMP';
     ctx.strokeText(label, cx, cy); ctx.fillStyle = col; ctx.fillText(label, cx, cy);
     ctx.restore();
   }
@@ -627,7 +629,8 @@ function renderWorld(race) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const f = View.focus || race.player, sp = f.speed;
   const hue = (SKY_HUE + Math.sin(View.time * 0.05 + f.x * 0.00001) * 20 + 70 * Final.k + 360) % 360; // 결승선이 가까우면 노을빛으로
-  drawSky(hue); drawParallax(hue);
+  Art.read(race, sp); watchGravity(race);
+  if (!Art.call('drawBackground')) { drawSky(hue); drawParallax(hue); }
   const z = View.eff(), sh = FX.shake;
   ctx.save();
   ctx.translate(W / 2 + (Math.random() - 0.5) * sh, H / 2 + (Math.random() - 0.5) * sh);
@@ -635,12 +638,14 @@ function renderWorld(race) {
   const vb = View.bounds();
   const W0 = race.world;
   drawStands(W0, vb);
-  drawTerrain(W0.terrain, vb, hue);
+  drawTerrain(W0.terrain, vb, hue, W0);
   drawPads(W0, vb, race.player.id);
+  drawZones(W0, vb);
   drawSigns(W0, vb);
   drawFinish(W0, vb, race);
   drawFinishFloor(W0, vb);
   drawCubes(race, vb);
+  drawCoins(race, vb);
   // 그리기 순서: 탈선(뒤 레인) → 다른 레이서 → 플레이어 (어떤 상황에서도 맨 위)
   updateHats(race);
   const vis = race.racers.filter(r => r.x > vb.l - 200 && r.x < vb.r + 200);
@@ -657,6 +662,7 @@ function renderWorld(race) {
   drawCallouts();
   if (CFG.debug) drawDebugWorld(race);
   ctx.restore();
+  Art.call('drawForeground');
   drawSpeedLines(sp);
   drawOverlays(sp, HUD.threat && HUD.threat.close);
 }

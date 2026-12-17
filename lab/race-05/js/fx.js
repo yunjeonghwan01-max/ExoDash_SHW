@@ -53,7 +53,7 @@ function updateFX(dt, rdt) {
     const k = Math.exp(-q.drag * dt);
     q.vx *= k; q.vy = q.vy * k + q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.rot += q.vr * dt;
   }
-  updateItemFX(LAB.race, dt);
+  updateItemFX(LAB.race, dt); updateCoinFX(LAB.race, dt);
   for (let i = FX.waves.length - 1; i >= 0; i--) { const w = FX.waves[i]; w.life -= dt; w.r += w.vr * dt; w.vr *= Math.exp(-3 * dt); if (w.life <= 0) FX.waves.splice(i, 1); }
   for (let i = FX.pops.length - 1; i >= 0; i--) { const q = FX.pops[i]; q.life -= rdt; q.y -= 30 * rdt; if (q.life <= 0) FX.pops.splice(i, 1); }
   for (let i = FX.banners.length - 1; i >= 0; i--) { FX.banners[i].life -= rdt; if (FX.banners[i].life <= 0) FX.banners.splice(i, 1); }
@@ -160,6 +160,13 @@ Bus.on('land', (r, q, info) => {
   } else if (info.lost > 0) callout(r.x, r.y - R * 3, 'WOBBLE', '#ffb27a', 17, 0.7);
 });
 Bus.on('pad', (r, pd) => {
+  if (pd.type === 'slow') {                            // 감속 발판: 뒤로 끌리는 불꽃 + 끼익
+    if (!CFG.gimCity) return;
+    const v = r.isPlayer ? 1 : vol(r.x, r.y) * 0.25; if (v <= 0) return;
+    burst(r.x, r.y + R, r.isPlayer ? 26 : 8, { angle: -0.4, spread: 0.5, min: 300, max: 1100, cols: ['#ff3020', '#ffb02b', '#fff'], type: 'spark', vx: r.vx * 0.3 }); sfx('slow', v);
+    if (r.isPlayer) { pop('SLOW ▼', '#ff6a5a', 38); FX.shake += 9; FX.zoomKick = 0.06; r.jelly.poke(5); }
+    return;
+  }
   if (r.isPlayer) {
     if (pd.type === 'speed') { pop('BOOST! ⚡', '#2bf0ff', 40); FX.boostVis = 0.8; FX.shake += 6; FX.zoomKick = -0.06; wave(r.x, r.y, '#2bf0ff', 1300, 10); }
     else { pop('JUMP!', '#ff2bd6', 40); wave(r.x, r.y + R, '#ff2bd6', 1100, 12); FX.shake += 6; }

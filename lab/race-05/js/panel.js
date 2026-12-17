@@ -4,7 +4,7 @@
 // =====================================================================
 const Panel = (() => {
   const $ = id => document.getElementById(id);
-  const TABS = ['RACE', 'ITEM', 'AI', 'CONTROL', 'CRASH', 'BODY', 'TRACK', 'SYSTEM', 'STATS'];
+  const TABS = ['RACE', 'BIOME', 'COIN', 'ITEM', 'AI', 'CONTROL', 'CRASH', 'BODY', 'TRACK', 'SYSTEM', 'STATS'];
   const APPLY_TXT = { live: '즉시', next: '다음 결승선부터', restart: '재시작 필요' };
   let tab = 'RACE', pendingRestart = false, advOpen = false, onClose = null;
   const el = $('labPanel'), body = $('lpBody'), tabsEl = $('lpTabs');
@@ -101,6 +101,7 @@ const Panel = (() => {
     }
     if (tab === 'RACE' || tab === 'AI') { body.appendChild(section('프리셋 — 한 번에 바꾸기')); body.appendChild(presetRow(() => { render(); quick(); })); }
     if (tab === 'ITEM') { renderItems(); return; }
+    if (tab === 'BIOME') { renderBiome(); return; }
     const rows = CFG_SCHEMA.filter(s => s.tab === tab), adv = rows.filter(s => s.adv);
     for (const s of rows) if (!s.adv) body.appendChild(row(s));
     if (adv.length) {
@@ -145,6 +146,30 @@ const Panel = (() => {
       const n = document.createElement('div'); n.className = 'lp-note';
       n.innerHTML = `설정은 자동 저장되어 새로고침 후에도 유지됩니다 (localStorage: <code>${CFG_KEY}</code>, 전시판과 분리). 온라인 랭킹에는 기록하지 않습니다.<br>단축키: Space 가속 · W/↑ 점프 · J 수동 점프 ON/OFF · B 몸싸움 ON/OFF · E 아이템 사용 · Q 순서 교체 · 1~5 아이템 받기 · L 패널 · R 재시작 · P 일시정지<br>build ${LAB.BUILD} · <a href="../../" target="_blank" rel="noopener">전시 버전 열기</a>`;
       body.appendChild(n);
+    }
+  }
+
+  // ---------- BIOME: 바로 시작 · 다음 라운드 · 바이옴별 수치 ----------
+  const openBio = new Set();
+  function renderBiome() {
+    const r = LAB.race, live = r && r.plan && r.player.alive && LAB.state !== 'result' && CFG.biomes;
+    const pick = (id, fn) => { const w = document.createElement('div'); w.className = 'lp-presets'; w.id = id; for (const b of BIOMES) { const c = document.createElement('button'); c.className = 'chip'; c.textContent = b; c.dataset.biome = b; c.style.borderColor = BIOME_LOOK[b].col; c.addEventListener('click', () => fn(b)); w.appendChild(c); } return w; };
+    const start = b => { if (!CFG.biomes) { Config.set('biomes', true); } pendingRestart = false; refreshFoot(); close(false); LAB.restart(CFG.seedLock ? 'same' : 'auto', b); };
+    body.appendChild(section('바로 시작 — 누르면 그 바이옴에서 새로 달린다')); body.appendChild(pick('bioStart', start));
+    if (live) {
+      const now = r.zoneOf(r.player), g = document.createElement('div'); g.className = 'lp-btns'; g.appendChild(btn(`지금 바이옴(${now.biome}) 처음부터`, () => { close(false); LAB.restart('same', now.biome); }, 'primary')); body.appendChild(g);
+      body.appendChild(section('다음 라운드 바이옴 고르기')); body.appendChild(pick('bioNext', b => { const n = r.setNextBiome(b); toast(`R${n} → ${b}`); render(); }));
+      const n = document.createElement('div'); n.className = 'lp-note'; n.innerHTML = '예정: ' + [0, 1, 2, 3, 4].map(i => `R${now.idx + i + 1} <b style="color:${BIOME_LOOK[r.plan.get(now.idx + i)].col}">${r.plan.get(now.idx + i)}</b>`).join(' → '); body.appendChild(n);
+    }
+    const rows = CFG_SCHEMA.filter(s => s.tab === 'BIOME');
+    body.appendChild(section('공통')); for (const s of rows) if (!s.bio) body.appendChild(row(s));
+    body.appendChild(section('바이옴별 기믹 · 물리 — 눌러서 펼치기'));
+    for (const b of BIOMES) {
+      const L = rows.filter(s => s.bio === b); if (!L.length) continue;
+      const d = document.createElement('details'); d.className = 'lp-adv'; d.open = openBio.has(b); d.dataset.biome = b; d.innerHTML = `<summary>${b}</summary>`;
+      d.addEventListener('toggle', () => { d.open ? openBio.add(b) : openBio.delete(b); });
+      for (const s of L) d.appendChild(row(s));
+      d.appendChild(btn('이 바이옴만 기본값으로', () => { for (const s of L) Config.set(s.key, s.def); render(); toast(b + ' 기본값 복원'); })); body.appendChild(d);
     }
   }
 
@@ -240,6 +265,8 @@ const Panel = (() => {
     n3.innerHTML = [
       `<b>맞수</b> ${s.rivals.map(r => `${r.name} 추월 ${r.passed}:${r.passedMe} 몸싸움 ${r.bumps} CRASH ${r.hit}:${r.hitMe}`).join(' · ') || '-'}`,
       `<b>행동 수준 LV1/2/3/4</b> 선택 ${A.selPct.join('/')}% · 실제 실행 ${A.execPct.join('/')}%`,
+      `<b>코인</b> 보유 ${s.coin.held} · 누적 ${s.coin.got} · 약탈 ${s.coin.stole} · 잃음 ${s.coin.lost} · 라운드별 ${s.coin.byRound.join(' / ') || '-'} · AI 평균 보유 ${s.coin.aiHeldAvg}`,
+      ...biomeLines(s).map(l => `<b>바이옴</b> ${l}`),
       ...itemReport(s).map(([k, v]) => `<b>${k}</b> ${v}`),
       `<b>역할별 행동</b> ${Object.entries(A.roles).map(([k, o]) => k + ' ' + Object.entries(o).map(([a, c]) => a + c).join(' ')).join(' | ') || '-'}`,
       `<b>JOKER 난입</b> ${A.joker}회 · <b>HIDDEN</b> ${A.hidden.map(h => `R${h.round} ${h.name} ${h.fromRank}위→${h.pos || '진행 중'}`).join(', ') || '추격 없음'}`,

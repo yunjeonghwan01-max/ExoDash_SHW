@@ -56,8 +56,8 @@ class BiomeEnv {
     for (const s of z.subs) if (x >= s.x1 && x <= s.x2) return lerp(1, s.kind === 'LOW' ? CFG.spaceLow : CFG.spaceHigh, BiomeEnv.weight(s, x));
     return 1;
   }
-  // SKY 정규화 고도: 결승선 0 ~ 최고점 1
-  altitude(x, y) { const z = this.zoneAt(x); return z.biome === 'SKY' && z.endY !== undefined ? clamp((z.endY - y) / Math.max(1, z.endY - z.peakY), 0, 1) : 0; }
+  // SKY 정규화 고도: 출발 0 → 최고점 1 → 결승선 0 (하강이 훨씬 길어서 오를 때와 내릴 때의 기준 높이가 다르다)
+  altitude(x, y) { const z = this.zoneAt(x); if (z.biome !== 'SKY' || z.endY === undefined) return 0; const b = x < z.peakX ? z.startY : z.endY; return clamp((b - y) / Math.max(1, b - z.peakY), 0, 1); }
 }
 function craterAt(world, x) { return world.craters && world.craters.find(c => x >= c.x1 && x <= c.x2) || null; }
 
@@ -168,8 +168,8 @@ class BiomeGen extends TrackGen {
 
   // ---- SKY: 강제 상승 → 최고점 → 결승선까지 계속 내려간다 (이후 조각의 기울기는 모두 0보다 크다) ----
   ascent(z) {
-    const a = this.x, sl = -1.05, up = { kind: 'LIFT', x1: a, x2: Infinity };
-    z.subs.push(up);
+    const a = this.x, sl = -0.9, up = { kind: 'LIFT', x1: a, x2: Infinity };
+    z.subs.push(up); z.startY = this.y - 2 * R;
     this.seg(800, sl); for (let i = 0; i < 4; i++) { const p = this.x + 100 + i * 800; this.pad(p, p + 260, 'speed'); }
     this.hold(Math.max(400, CFG.skyRise / -sl)); this.seg(1100, 0.3);
     up.x2 = this.x; z.peakY = 1e9; for (let x = a; x <= this.x; x += STEP) { const y = this.gy(x); if (y < z.peakY) { z.peakY = y; z.peakX = x; } }

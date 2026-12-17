@@ -3,7 +3,7 @@
 //  HUD: 순위 · 결승선 바 · 실시간 순위표 · 속도/내구도 · 위협 표시 · 티커 · 배너
 //  모두 safe 영역 안 (노치·홈 바 피함). 모바일 가로 화면 기준으로 버튼과 겹치지 않게 배치.
 // =====================================================================
-const HUD = { threat: null, lock: null, lastLockSfx: 0, fps: 60, frameAcc: 0, frameN: 0, lastThreatSfx: 0 };
+const HUD = { coinBottom: 0, threat: null, lock: null, lastLockSfx: 0, fps: 60, frameAcc: 0, frameN: 0, lastThreatSfx: 0 };
 function hudFs() { return clamp(Math.min(W * 0.05, H * 0.075), 18, 52); }
 function outlined(text, x, y, fill, lw, stroke = '#1a0630') { ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.strokeText(text, x, y); ctx.fillStyle = fill; ctx.fillText(text, x, y); }
 function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
@@ -39,6 +39,7 @@ function drawHUD(race, rdt) {
   if (HUD.lock && LAB.state === 'play' && View.time - HUD.lastLockSfx > lerp(0.2, 0.07, HUD.lock.k)) { HUD.lastLockSfx = View.time; sfx('lock', HUD.lock.k); }
   ctx.textBaseline = 'alphabetic';
   drawRank(race, fs, compact);
+  drawCoinHUD(race, fs, compact);
   drawFinishBar(race, fs, compact);
   drawStandings(race, fs, compact);
   drawSpeed(race, fs, compact);
@@ -92,7 +93,8 @@ function drawFinishBar(race, fs, compact) {
   const lt = p.alive ? (left >= 1000 ? (left / 1000).toFixed(2) + 'km' : Math.round(left) + 'm') : '—';
   outlined('🏁 ' + lt, x0 + bw, y + sz * 1.15, left < 150 ? '#ffd84a' : '#ffffff', 5);
   ctx.textAlign = 'center'; ctx.font = `${sz * 0.75}px ${F_NUM}`;
-  outlined('✔ ' + p.finishes, x0 + bw / 2, y + sz, '#bfffd6', 3);
+  const zn = race.zoneOf(p), zl = zn && BIOME_LOOK[zn.biome];
+  outlined(zl ? zl.name : '✔ ' + p.finishes, x0 + bw / 2, y + sz, zl ? zl.col : '#bfffd6', 3);
   // 진행 바: 이번 라운드 구간 위에 모든 레이서
   const by = y + sz * 1.6, bh = Math.max(8, sz * 0.42);
   ctx.fillStyle = 'rgba(26,6,48,0.55)'; rrect(x0 - 4, by - 4, bw + 8, bh + 8, (bh + 8) / 2); ctx.fill();
@@ -257,7 +259,7 @@ function drawEdges(race, fs) {
     items.push({ o, s, gap, right: gap > 0 });
   }
   const sp = fs * 0.5;
-  const ranges = { true: [HUD.standBottom + 10, H - (HUD.jumpH || 120) - (CFG.items ? 56 : 14)], false: [H * 0.26, Math.min(H - fs * 3.6, (HUD.speedTop || H) - fs * 0.5)] };
+  const ranges = { true: [HUD.standBottom + 10, H - (HUD.jumpH || 120) - (CFG.items ? 56 : 14)], false: [CFG.coins ? Math.max(H * 0.26, HUD.coinBottom + fs * 0.45) : H * 0.26, Math.min(H - fs * 3.6, (HUD.speedTop || H) - fs * 0.5)] };
   for (const side of [true, false]) {
     const [lo, hi] = ranges[side];
     const cap = Math.max(1, Math.floor((hi - lo) / sp));
@@ -287,7 +289,7 @@ function drawEdges(race, fs) {
   // 위협이 화면 안이어도 왼쪽에 경고
   if (th && th.close && !items.some(i => i.o === th.o)) {
     ctx.font = `${fs * 0.42}px ${F_NUM}`; ctx.textAlign = 'left';
-    outlined(`⚠ ${th.o.name} Δ+${Math.round(th.dv)}`, 14, H * 0.24, Math.sin(View.time * 18) > 0 ? '#ff3b5c' : '#ffd0d8', 4);
+    outlined(`⚠ ${th.o.name} Δ+${Math.round(th.dv)}`, 14, CFG.coins ? Math.max(H * 0.24, HUD.coinBottom + fs * 0.45) : H * 0.24, Math.sin(View.time * 18) > 0 ? '#ff3b5c' : '#ffd0d8', 4);
   }
 }
 function drawTicker(fs, compact) {

@@ -256,6 +256,7 @@ function itemReport(s) {
   ];
 }
 // ---------- LAB 05 집계 ----------
+const biomeLines = s => Object.entries(s.biomes).map(([k, o]) => `${k} ${o.sec}s ${o.avgKmh}km/h 코인 ${o.coins} CRASH ${o.win}:${o.lose}(전체 ${o.crashAll})${Object.entries(o.gimmick).map(([a, n]) => ` ${a} ${n}`).join('')}`);
 Bus.on('coin', r => { const S = Race.current && Race.current.stats; if (S && r.isPlayer && S.bioNow) S.bioNow.coins++; });
 Bus.on('crash', (w, l) => { const S = Race.current && Race.current.stats; if (!S || !S.bioNow) return; S.bioNow.crashAll++; if (w.isPlayer) S.bioNow.win++; if (l.isPlayer) S.bioNow.lose++; });
 Bus.on('pad', (r, pd) => { if (Race.current) Race.current.stats.gimmick(r, { speed: '가속', slow: '감속', jump: '점프대' }[pd.type]); });

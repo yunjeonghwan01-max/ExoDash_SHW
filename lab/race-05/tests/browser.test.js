@@ -318,6 +318,49 @@ async function open(browser, opts = {}) {
     ok(r.aim > 20 && r.missile > 2 && r.by && r.falls && r.sound > 30 && r.drop === 1, JSON.stringify(r)); await page.evaluate(() => RaceLab.Config.reset()); ok(!errors.length, errors.join(' | ')); await ctx.close();
   });
 
+  // ---------- LAB 05 ----------
+  await test('바이옴: LAB 패널 버튼으로 6개를 각각 바로 시작 · 배경 모듈 상태 · 오류 없음 (모바일 터치)', async () => {
+    const { ctx, page, errors } = await open(browser, { mobile: true });
+    await page.evaluate(() => { Object.assign(RaceLab.CFG, { endless: true }); RaceLab.start('same'); RaceLab.sim(4); });
+    for (const b of ['CITY', 'SPACE', 'VOLCANO', 'SKY', 'ICE', 'ORIGINAL']) {
+      await page.evaluate(() => { RaceLab.openPanel(); [...document.querySelectorAll('#lpTabs button')].find(x => x.textContent === 'BIOME').click(); });
+      await page.tap(`#bioStart [data-biome=${b}]`);
+      const s = await page.evaluate(() => { RaceLab.autopilot(true); RaceLab.sim(6); const r = RaceLab.race; return { b: r.zoneOf(r.player).biome, run: r.phase, st: RaceLab.Art.state.biome, on: RaceLab.Art.on, dead: RaceLab.Art.dead, coin: r.player.coinGot, q: RaceLab.Art.state.quality }; });
+      ok(s.b === b && s.st === b && s.run === 'run' && s.on && !s.dead && s.q === 'MEDIUM', JSON.stringify(s));
+      await page.screenshot({ path: path.join(SHOT, 'biome_' + b + '.png') });
+    }
+    ok(!errors.length, errors.join(' | ')); await ctx.close();
+  });
+
+  await test('전환: 결승선에 다가가며 0→1, 넘는 순간 다음 바이옴으로 이어진다 · LAB에서 다음 바이옴 지정', async () => {
+    const { ctx, page, errors } = await open(browser);
+    const s = await page.evaluate(() => {
+      const L = RaceLab; Object.assign(L.CFG, { endless: true, seed: 5 }); L.start('same'); L.autopilot(true); L.sim(5); L.race.setNextBiome('SKY'); const out = { max: 0, jump: 0, seen: [], next: '' }; let last = 0, b = 'ORIGINAL';
+      for (let i = 0; i < 60 * 45; i++) { L.sim(1 / 60); const q = L.Art.state; if (q.biome === b && Math.abs(q.transition - last) > 0.1) out.jump++; if (q.transition > out.max) { out.max = q.transition; out.next = q.nextBiome; } if (q.biome !== b) { out.atSwitch = last; b = q.biome; out.seen.push(b, q.nextBiome, q.transition, +q.altitude.toFixed(1)); break; } last = q.transition; }
+      return out; });
+    ok(s.next === 'SKY' && s.seen[0] === 'SKY' && s.seen[1] === null && s.seen[2] === 0 && s.seen[3] === 0 && s.atSwitch > 0.95 && s.jump === 0, JSON.stringify(s)); ok(!errors.length, errors.join()); await ctx.close();
+  });
+
+  await test('배경 모듈이 없거나 · 중간에 오류를 내거나 · OFF여도 게임은 기본 배경으로 계속된다', async () => {
+    for (const how of ['missing', 'throws', 'off']) {
+      const { ctx, page, errors } = await open(browser, { before: async p => { if (how === 'missing') await p.route('**/art/renderer.js*', r => r.abort()); } });
+      const s = await page.evaluate(how => { const L = RaceLab; L.start('same', 'SPACE'); L.autopilot(true); L.sim(3); if (how === 'throws') window.ExoWorldArt.drawBackground = c => { c.save(); c.globalAlpha = 0; throw new Error('x'); }; if (how === 'off') L.CFG.art = false; const t = L.race.time; L.sim(3); return { on: L.Art.on && !L.Art.dead, t: L.race.time - t, a: document.getElementById('game').getContext('2d').globalAlpha }; }, how);
+      ok(!s.on && s.t > 2.5 && s.a === 1, how + JSON.stringify(s)); ok(!errors.filter(e => !/ERR_FAILED|Failed to load/.test(e)).length, errors.join()); await ctx.close();
+    }
+  });
+
+  await test('코인 · 약탈 연출: 먹으면 HUD가 오르고, 약탈 코인은 흩어졌다가 모두 승자에게 돌아온다', async () => {
+    const { ctx, page, errors } = await open(browser);
+    const s = await page.evaluate(() => { const L = RaceLab; L.CFG.endless = true; L.start('same', 'CITY'); L.autopilot(true); L.sim(6); const r = L.race, p = r.player, o = r.racers.find(x => !x.isPlayer && x.alive); const got = p.coinGot; p.coins = 100; o.coins = 40; o.x = p.x - 20; o.y = p.y; r.coins.steal(p, o, 300, true); const held = p.coins, n = L.CoinFX.loot.length; L.sim(0.2); let far = 0; for (const q of L.CoinFX.loot) far = Math.max(far, Math.hypot(q.x - p.x, q.y - p.y)); L.sim(2.5); return { got, n, far, left: L.CoinFX.loot.length, p: held, st: p.coinStole }; });
+    ok(s.got > 0 && s.n >= 20 && s.far > 60 && s.left === 0 && s.p === 100 && s.st >= 40, JSON.stringify(s)); ok(!errors.length, errors.join()); await ctx.close();
+  });
+
+  await test('성능: 6개 바이옴 한 프레임 계산+그리기 시간 (모바일 화면)', async () => {
+    const { ctx, page } = await open(browser, { mobile: true, dpr: 2 });
+    const r = await page.evaluate(() => { const L = RaceLab, out = {}; L.CFG.endless = true; for (const b of ['ORIGINAL', 'CITY', 'SPACE', 'VOLCANO', 'SKY', 'ICE']) { L.start('same', b); L.autopilot(true); L.sim(3); const t = performance.now(); for (let i = 0; i < 90; i++) L.sim(1 / 60); out[b] = +((performance.now() - t) / 90).toFixed(1); } return out; });
+    console.log('    ms/frame ' + JSON.stringify(r)); ok(Object.values(r).every(v => v < 40), JSON.stringify(r)); await ctx.close();
+  });
+
   console.log(`\n${pass} passed, ${fail} failed`);
   await browser.close();
   process.exit(fail ? 1 : 0);
