@@ -312,7 +312,7 @@ class Race {
     const total = this.participants(f);
     const slots = Math.min(CFG.surviveRank, total);
     if (slots <= 0 || f.order.length < slots) return;
-    // 생존 인원이 다 찼다 → 아직 못 넘은 개체는 결승선 5위 이하 확정 (현재 위치 순서)
+    // 생존 인원이 다 찼다 → 아직 못 넘은 개체는 생존 순위 밖 확정 (현재 위치 순서)
     const rest = this.racers.filter(r => r.alive && r.nextFin === f.idx).sort((a, b) => b.x - a.x);
     const result = f.order.map((o, i) => ({ pos: i + 1, name: o.name, hue: o.hue, isPlayer: o.isPlayer, q: o.q, exempt: o.exempt }));
     rest.forEach((r, i) => {
