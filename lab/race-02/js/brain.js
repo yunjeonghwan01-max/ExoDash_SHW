@@ -348,7 +348,7 @@ class RoleSystem2 {
   }
   update(race) {
     const ais = race.racers.filter(r => r.alive && !r.isPlayer && r.brain && r.brain.mods);
-    for (const r of ais) { const m = r.brain.mods; m.skill = 0; m.mistake = 1; m.thrust = 1; m.slot = 0; }
+    for (const r of ais) { const m = r.brain.mods; m.skill = 0; m.mistake = 1; m.thrust = 1; const k = r.rank - CFG.surviveRank; m.slot = k > 0 && CFG.tailSpread > 0 ? -r.brain.slot - (32 + 35 * (k - 1)) * CFG.tailSpread : 0; } // 하위권은 순위마다 35m씩 벌어진다 (역할 개체는 아래에서 자기 자리로)
     const max = ais.length ? Math.max(1, Math.round(ais.length * 3 / 7)) : 0;
     let n = 0;
     for (const k of ['RIVAL', 'JOKER', 'HIDDEN']) {
@@ -383,7 +383,7 @@ class RoleSystem2 {
       if (!b.hid || b.hid.round !== r.nextFin) b.hid = { round: r.nextFin, on: this.rng() < CFG.hiddenChance * (CFG.roundRamp && r.nextFin === 0 ? 0.5 : 1), at: CFG.roundLen * CFG.hiddenAt * this.rng.range(0.7, 1.35), chase: false };
       const H = b.hid, gap = (p.x - r.x) / M;
       // 따라잡을 수 있는 거리일 때만 시작한다
-      if (H.on && !H.chase && left < H.at && left > 60 && gap > -5 && gap < left * 0.22) { H.chase = true; race.stats.hiddenStart(r, race, left, gap); }
+      if (H.on && !H.chase && left < H.at && left > 60 && gap > 2 && gap < left * 0.22) { H.chase = true; race.stats.hiddenStart(r, race, left, gap); }
       if (H.chase) { m.slot = (-b.slot + 30) * w; m.skill = 0.3 * w; m.mistake = lerp(1, 0.5, w); }
       else { m.slot = (-b.slot - 18) * w; m.skill = -0.05 * w; }
     }

@@ -29,11 +29,11 @@ function lander(rng, o) {
 function run(g, seed, botName, endless, secs) {
   const race = new g.Race(seed), p = race.player, bot = BOTS[botName](g.mulberry32(seed * 31 + 7));
   g.CFG.endless = endless;
-  const m = { t: 0, solo: 0, alone: 0, near: 0, gap: 0, spread: 0, rank: 0, v: 0, fin: [], cut: [], mates: [], pass: race.stats, hits: 0, wins: 0 };
+  const m = { t: 0, solo: 0, alone: 0, near: 0, gap: 0, spread: 0, rank: 0, v: 0, fin: [], cut: [], mates: [], pass: race.stats, hits: 0, wins: 0, early: 0 };
   m.off = [];
   const onFin = (r, pos, q, f) => { if (r !== p || g.Race.current !== race) return; m.fin.push(pos); m.mates.push(race.racers.filter(o => o !== p && o.alive && Math.abs(o.x - p.x) < 450).length); };
   g.Bus.on('finish', onFin);
-  g.Bus.on('crash', (w, l) => { if (g.Race.current !== race) return; if (l === p) m.hits++; if (w === p) m.wins++; });
+  g.Bus.on('crash', (w, l) => { if (g.Race.current !== race) return; if (race.time < 12) m.early++; if (l === p) m.hits++; if (w === p) m.wins++; });
   for (let i = 0; i < secs * 60 && race.phase !== 'over'; i++) {
     if (race.phase === 'run') {
       bot(p, race);
@@ -49,7 +49,7 @@ function bench(presetName, botName, seeds, over = {}) {
   const g = make();
   if (g.Config.applyPreset) g.Config.applyPreset(presetName);
   Object.assign(g.CFG, over);
-  const A = { pos: [], r1: 0, fins: 0, brk: 0, t: 0, solo: 0, alone: 0, near: 0, gap: 0, rank: 0, v: 0, hits: 0, wins: 0, ov: 0, od: 0, mates: 0, nf: 0, riv: 0, spread: 0 };
+  const A = { pos: [], r1: 0, fins: 0, brk: 0, t: 0, solo: 0, alone: 0, near: 0, gap: 0, rank: 0, v: 0, hits: 0, wins: 0, ov: 0, od: 0, mates: 0, nf: 0, riv: 0, spread: 0, drop: 0, nd: 0, early: 0 };
   for (let s = 0; s < seeds; s++) {
     const a = run(g, 1000 + s * 137, botName, false, 240); // 실제 규칙
     A.r1 += a.race.stats.finishesPassed > 0; A.fins += a.race.stats.finishesPassed; A.brk += a.race.stats.elimCause === 'BREAK';
@@ -57,11 +57,12 @@ function bench(presetName, botName, seeds, over = {}) {
     const e = run(g, 1000 + s * 137, botName, true, 150); // 무한 생존: 경쟁 지표
     for (const k of ['t', 'solo', 'alone', 'near', 'gap', 'rank', 'v', 'hits', 'wins', 'spread']) A[k] += e[k];
     A.ov += e.race.stats.overtakes; A.od += e.race.stats.overtaken; A.mates += e.mates.reduce((x, y) => x + y, 0); A.nf += e.mates.length;
+    for (const d of e.race.stats.rankDrop) { A.drop += d; A.nd++; } A.early += e.early;
     A.riv += e.race.player.mem.passes;
     if (e.race.racers.some(r => !Number.isFinite(r.x + r.vx))) throw new Error('NaN');
   }
   const f = (v, d = 0) => +v.toFixed(d), T = A.t;
-  return { ai: presetName, bot: botName, 'R1통과%': f(A.r1 / seeds * 100), 평균결승선: f(A.fins / seeds, 1), 'BREAK탈락%': f(A.brk / seeds * 100), 'R1우승%': f(A.pos.filter(x => x === 1).length / seeds * 100), 평균순위: f(A.rank / T, 1), '독주%': f(A.solo / T * 100), '고립%': f(A.alone / T * 100), 최근접m: f(A.gap / T), '주변30m': f(A.near / T, 1), '추월/분': f((A.ov + A.od) / T * 60, 1), 최다상대추월: f(A.riv / seeds, 1), '피격/분': f(A.hits / T * 60, 2), '격파타/분': f(A.wins / T * 60, 2), 결승15m내: f(A.mates / Math.max(1, A.nf), 1), kmh: f(A.v / T), 대열m: f(A.spread / T) };
+  return { ai: presetName, bot: botName, 'R1통과%': f(A.r1 / seeds * 100), 평균결승선: f(A.fins / seeds, 1), 'BREAK탈락%': f(A.brk / seeds * 100), 'R1우승%': f(A.pos.filter(x => x === 1).length / seeds * 100), 평균순위: f(A.rank / T, 1), '독주%': f(A.solo / T * 100), '고립%': f(A.alone / T * 100), 최근접m: f(A.gap / T), '주변30m': f(A.near / T, 1), '추월/분': f((A.ov + A.od) / T * 60, 1), 최다상대추월: f(A.riv / seeds, 1), '피격/분': f(A.hits / T * 60, 2), '피격시순위하락': f(A.drop / Math.max(1, A.nd), 1), '초반CRASH': f(A.early / seeds, 1), '격파타/분': f(A.wins / T * 60, 2), 결승15m내: f(A.mates / Math.max(1, A.nf), 1), kmh: f(A.v / T), 대열m: f(A.spread / T) };
 }
 module.exports = { bench, run, BOTS };
 const W = require('worker_threads');

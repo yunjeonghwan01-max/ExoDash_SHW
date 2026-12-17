@@ -262,9 +262,9 @@ Bus.on('finish', (r, pos, q) => {
 });
 Bus.on('roundEnd', (f, result) => { FX.roundCard = { t: 0, idx: f.idx, result }; });
 Bus.on('spawn', r => {
-  tick('NEW · ' + r.name, `hsl(${r.hue},90%,75%)`);
+  tick(r.back ? r.name + ' 복귀!' : 'NEW · ' + r.name, hsl(r.hue, 75));
   const v = vol(r.x, r.y);
-  if (v > 0) { wave(r.x, r.y, hsl(r.hue, 70), 900, 8); callout(r.x, r.y - R * 3, 'NEW', '#fff', 20, 1.2); sfx('spawn', v * 0.6); }
+  if (v > 0) { wave(r.x, r.y, hsl(r.hue, 70), 900, 8); callout(r.x, r.y - R * 3, r.back ? 'BACK' : 'NEW', '#fff', 20, 1.2); sfx('spawn', v * 0.6); }
 });
 Bus.on('role', (r, k) => { if (CFG.debug) tick(k + ' → ' + r.name, ROLE_COL[k]); });   // 역할은 디버그에서만 공개
 LAB.FX = FX;

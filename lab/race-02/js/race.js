@@ -3,6 +3,8 @@
 //  Race: 무한 레이스 진행 — 결승선 · 순위 · 탈락 · 보충 · CRASH · 경쟁 유지 보정
 // =====================================================================
 const START_GHOST = 2.6;   // 출발 직후 접촉 보호 (모두 겹쳐서 출발하므로)
+const START_V = 1200;      // 출발 속도 차이의 폭 (px/s, 0~144km/h · 8명이면 약 20km/h씩)
+const START_SAFE = 1.4;    // 대열이 벌어질 때까지 출발 보호 연장 (LAB 02)
 const SPAWN_GHOST = 2.2;   // 보충 진입 보호
 const CONTACT_EXIT = 14;   // 접촉이 끝났다고 보는 여유 거리(px) — 같은 접촉에서 중복 판정 방지
 const NEAR_MISS = 2 * R + 70; // 이 거리 안에서 닿지 않고 앞뒤가 바뀌면 '근접 통과'
@@ -43,7 +45,8 @@ class Race {
   }
   get player() { return this._player; }
 
-  newAI(x, vx, ghostT, nextFin) {
+  newAI(x, vx, ghostT, nextFin, from) {
+    if (from) return this.returnAI(x, vx, ghostT, nextFin, from);
     const rng = this.rngAI;
     let name = AI_NAMES[this.nameIdx++ % AI_NAMES.length];
     if (this.usedNames.has(name)) name += '·' + (Math.floor(this.nameIdx / AI_NAMES.length) + 1);
@@ -59,12 +62,32 @@ class Race {
     this.racers.push(r);
     return r;
   }
+  // 역할을 가진 채 순위로 탈락한 개체가 같은 이름·색·성향·기억으로 돌아온다
+  comesBack(r, reason) { return reason === 'RANK' && !!r.role && CFG.roles && CFG.roleReturn && CFG.aiModel !== 'LAB01'; }
+  returnAI(x, vx, ghostT, nextFin, from) {
+    const b = from.brain, r = new Racer({ name: from.name, hue: from.hue, x, y: this.world.terrain.heightAt(x) - R, vx, maxDur: CFG.maxDur, ghostT, nextFin, brain: b });
+    r.id = from.id; from.id = -from.id;       // 옛 몸은 사라지는 연출만 남기고, 관계 기록(id)은 새 몸이 잇는다
+    r.mem = from.mem; r.role = from.role; from.role = null; this.roles.holder[r.role] = r;
+    b.intent = null; b.hid = null; b.plan = null; b.lapseT = 0; r.back = true;
+    this.racers.push(r);
+    return r;
+  }
   spawnInitial() {
     const T = this.world.terrain, y = T.heightAt(START_X) - R;
     this._player = new Racer({ name: 'YOU', hue: 322, isPlayer: true, x: START_X, y, vx: 0, maxDur: CFG.maxDur, ghostT: START_GHOST });
     this.racers.push(this._player);
     for (let i = 1; i < CFG.racers; i++) this.newAI(START_X, 0, START_GHOST, 0);
     this.rankAll();
+  }
+
+  // 출발 속도를 조금씩 다르게 → 보호가 풀릴 때 한 점에 뭉쳐 있지 않다. 플레이어는 항상 중간
+  stagger() {
+    if (CFG.aiModel === 'LAB01') return;
+    const ai = this.racers.filter(r => !r.isPlayer), rng = mulberry32(this.seed ^ 0x3c6ef35), n = ai.length;
+    for (let i = n - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [ai[i], ai[j]] = [ai[j], ai[i]]; }
+    this._player.vx = START_V / 2;
+    for (const r of this.racers) r.ghostT += START_SAFE;
+    ai.forEach((r, i) => { r.vx = START_V * (n > 1 ? i / (n - 1) : 0.5); });
   }
 
   // ---------- CRASH 규칙 ----------
@@ -103,7 +126,7 @@ class Race {
       this.countdown -= dt;
       const p = this._player;
       for (const r of this.racers) r.jelly.update(dt, 0, 0, r === p && p.holding ? 1 : 0, 0, -1, 0);
-      if (this.countdown <= 0) { this.phase = 'run'; Bus.emit('go'); }
+      if (this.countdown <= 0) { this.phase = 'run'; this.stagger(); Bus.emit('go'); }
       return;
     }
     this.time += dt; this.dt = dt;
@@ -274,9 +297,10 @@ class Race {
   eliminate(r, reason, round, by) {
     if (!r.alive) return;
     if (r.brain && r.brain.hid && r.brain.hid.chase) this.stats.hiddenEnd(r, 0, false, this);
+    const back = this.comesBack(r, reason);
     r.eliminate(reason);
     // 사라진 상대에 대한 감정은 정리한다 (플레이어 기록은 결과 화면용으로 남김)
-    for (const o of this.racers) if (!o.isPlayer) o.mem.forget(r.id);
+    if (!back) for (const o of this.racers) if (!o.isPlayer) o.mem.forget(r.id);
     this.stats.eliminations.push({ name: r.name, reason, by: by || null, role: r.role, round, t: +this.time.toFixed(1), isPlayer: r.isPlayer });
     if (r.isPlayer) { this.stats.elimCause = reason; this.stats.elimRound = round; this.phase = 'over'; this.overT = 0; Bus.emit('playerOut', r, reason); }
   }
@@ -289,9 +313,10 @@ class Race {
     // 다음 라운드 도전자는 화면 밖 뒤쪽에서 들어온다. 플레이어가 크게 앞서 있으면 그 뒤 45m부터 (맨 뒤 생존자 기준이면 영영 못 만난다)
     const base = CFG.aiModel !== 'LAB01' && CFG.rubber && p.alive ? Math.max(tail.x, p.x - 850) : tail.x;
     const v = Math.max(900, base === tail.x ? tail.vx : p.vx);
+    const old = CFG.aiModel === 'LAB01', back = Object.values(this.roles.holder).filter(h => h && !h.alive && this.comesBack(h, h.outReason));
     for (let i = 0; i < need; i++) {
-      const x = base - 500 - i * 260 - this.rngAI.range(0, 200);
-      const r = this.newAI(x, v * this.rngAI.range(1.0, 1.1), SPAWN_GHOST, nextFin);
+      const x = base - 500 - i * (old ? 260 : 260 + 340 * CFG.tailSpread) - this.rngAI.range(0, 200);
+      const r = this.newAI(x, v * this.rngAI.range(1.0, 1.1), SPAWN_GHOST, nextFin, back[i]);
       r.y = this.world.terrain.heightAt(x) - R - 220; r.vy = 200; r.grounded = false; r.airTime = 0.01;
       r.spawnT = 0;
       Bus.emit('spawn', r);

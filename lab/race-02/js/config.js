@@ -21,6 +21,7 @@ const CFG_SCHEMA = [
   { tab: 'AI', key: 'aggr', type: 'range', min: 0, max: 2.5, step: 0.1, def: 1, unit: '×', apply: 'live', label: '공격성', desc: '전술 행동 중 공격(CRASH 시도 · 몸싸움)을 고르는 비중. 0 = 일부러 공격하지 않음.' },
   { tab: 'AI', key: 'rubber', type: 'bool', def: true, apply: 'live', label: '경쟁 유지 보정', desc: '처진 AI는 더 집중하고 크게 앞선 AI는 여유를 부린다 (최대 속도·판정은 동일). 결승선 직전에는 꺼진다. 순간이동 없음.' },
   { tab: 'AI', key: 'rubberStr', type: 'range', min: 0, max: 1, step: 0.05, def: 0.5, apply: 'live', label: '보정 강도', desc: '집중도 변화 폭 + 가속력 ±(최대 강도에서 +18% / −12%).' },
+  { tab: 'AI', key: 'tailSpread', type: 'range', min: 0, max: 2.5, step: 0.1, def: 1, unit: '×', apply: 'live', label: '하위권 퍼뜨리기', desc: '생존권 밖(5위~) AI를 순위마다 뒤로 벌린다. 한 번 맞아도 줄줄이 추월당하지 않게. 0 = 뭉침. 결승선 직전에는 꺼진다.' },
   { tab: 'AI', key: 'lv1', type: 'range', min: 0, max: 100, step: 5, def: 50, apply: 'live', adv: true, label: 'LV.1 순수 주행 비중', desc: '네 값의 비율로 작동. 역할·라운드 분포와 곱해진다.' },
   { tab: 'AI', key: 'lv2', type: 'range', min: 0, max: 100, step: 5, def: 25, apply: 'live', adv: true, label: 'LV.2 의도적 상호작용 비중', desc: '공격 · 슬립 추월 · 몸싸움 · 회피를 눈앞 상황만 보고 실행.' },
   { tab: 'AI', key: 'lv3', type: 'range', min: 0, max: 100, step: 5, def: 15, apply: 'live', adv: true, label: 'LV.3 예측 비중', desc: '착지 시점의 상대 위치와 성공/실패 확률을 어림한 뒤 실행.' },
@@ -36,6 +37,7 @@ const CFG_SCHEMA = [
   { tab: 'AI', key: 'roleRival', type: 'bool', def: true, apply: 'live', adv: true, label: 'RIVAL 활성화', desc: '플레이어 앞뒤에서 반복해서 추월전을 벌이는 개체.' },
   { tab: 'AI', key: 'roleJoker', type: 'bool', def: true, apply: 'live', adv: true, label: 'JOKER 활성화', desc: '몰려 있는 경쟁자 사이로 난입하는 개체.' },
   { tab: 'AI', key: 'roleHidden', type: 'bool', def: true, apply: 'live', adv: true, label: 'HIDDEN 활성화', desc: '후미에서 힘을 아끼다 막판에 추격하는 개체.' },
+  { tab: 'AI', key: 'roleReturn', type: 'bool', def: true, apply: 'live', adv: true, label: '역할 AI 복귀', desc: '역할을 가진 AI는 순위로 탈락해도 다음 라운드에 같은 모습·기억으로 돌아온다. 격파당하면 돌아오지 못한다.' },
   { tab: 'AI', key: 'hiddenChance', type: 'range', min: 0, max: 1, step: 0.05, def: 0.65, apply: 'live', adv: true, label: 'HIDDEN 등장 확률', desc: '라운드마다 추격을 시도할 확률. 따라잡을 수 없는 거리면 시작하지 않는다.' },
   { tab: 'AI', key: 'hiddenAt', type: 'range', min: 0.1, max: 0.6, step: 0.02, def: 0.28, unit: '×', apply: 'live', adv: true, label: 'HIDDEN 추격 시작', desc: '결승선까지 라운드 길이의 이 비율이 남았을 때 (±30% 편차).' },
 

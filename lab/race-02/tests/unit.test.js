@@ -441,6 +441,37 @@ test('16명이어도 색·실력값이 한쪽으로 몰리지 않는다', () => 
   for (const f of [r => r.hue, r => r.brain.strength]) { const n = {}; ai.forEach(r => { n[f(r)] = (n[f(r)] || 0) + 1; }); assert(Math.max(...Object.values(n)) <= 3, JSON.stringify(n)); }
 });
 
+test('출발: 속도가 제각각이고 플레이어는 중간 · 보호 중 CRASH 없음 · 같은 Seed면 같은 배치', () => {
+  const g = make(), go = () => { const r = new g.Race(9); while (r.phase === 'countdown') r.update(DT); return r; }, a = go(), b = go();
+  const v = a.racers.map(r => r.vx); assert.strictEqual(new Set(v.slice(1)).size, 7); assert(v[0] > Math.min(...v) && v[0] < Math.max(...v)); assert.deepStrictEqual(v, b.racers.map(r => r.vx));
+  let n = 0; g.Bus.on('crash', () => n++); run(g, a, 3.9, p => { p.holding = true; }); assert.strictEqual(n, 0);
+});
+
+test('역할 AI 복귀: 순위 탈락이면 같은 이름·색·성향·기억·역할로 다음 라운드에 · 격파면 사라짐', () => {
+  const g = make(); g.CFG.endless = true; let back = 0, broke = 0;
+  for (const seed of [4, 5, 6]) {
+    const race = new g.Race(seed); let prev = {};
+    run(g, race, 120, (p, r) => {
+      p.holding = true;
+      for (const [k, h] of Object.entries(r.roles.holder)) {
+        const o = prev[k];
+        if (o && h && h !== o.r && o.r.outReason === 'RANK') { back++; assert.deepStrictEqual([h.name, h.hue, h.brain, h.mem, h.role, h.id, h.dur], [o.r.name, o.r.hue, o.brain, o.mem, k, o.id, h.maxDur]); assert(!o.r.alive && !o.r.role); }
+        if (o && !o.r.alive && o.r.outReason === 'BREAK') { broke++; assert(!r.racers.some(x => x.alive && x.name === o.r.name)); }
+        prev[k] = h ? { r: h, brain: h.brain, mem: h.mem, id: h.id } : null;
+      }
+      const ids = r.racers.filter(x => x.alive).map(x => x.id); assert.strictEqual(new Set(ids).size, ids.length); assert(ids.length <= 8);
+    });
+  }
+  assert(back >= 3, '복귀 ' + back);
+  g.CFG.roleReturn = false; const r2 = new g.Race(4); run(g, r2, 90, p => { p.holding = true; }); assert(!r2.racers.some(r => r.back));
+});
+
+test('하위권 퍼뜨리기: 5위 이하 간격이 벌어지고 상위권은 그대로 붙어 있다', () => {
+  const gap = v => { const g = make(); Object.assign(g.CFG, { endless: true, tailSpread: v }); let tail = 0, n = 0;
+    for (const s of [31, 32, 33, 34, 35, 36]) { const race = new g.Race(s); run(g, race, 90, (p, r) => { p.holding = true; if (r.time > 10 && r.ranked.length === 8) { tail += (r.ranked[4].x - r.ranked[7].x) / 30; n++; } }); } return tail / n; };
+  const a = gap(0), b = gap(1); assert(b > a * 1.2, `5~8위 폭 ${a.toFixed(0)}m → ${b.toFixed(0)}m`);
+});
+
 test('프리셋: 6종 적용 · 이름 판별 · 취향/지형 설정은 유지', () => {
   const g = make(); g.Config.set('sound', false); g.Config.set('seed', 777);
   for (const n of ['BASELINE', 'RACE', 'PERSONALITY', 'FULL', 'BEGINNER', 'CHAOS']) { assert(g.Config.applyPreset(n)); assert.strictEqual(g.Config.presetName(), n); assert(g.CFG.sound === false && g.CFG.seed === 777); }

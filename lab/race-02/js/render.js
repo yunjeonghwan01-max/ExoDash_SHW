@@ -310,20 +310,20 @@ function drawTrail(r) {
   const t = r.trail, n = t.length / 2;
   if (n < 2 || r.state === 'out') return;
   const sp = r.speed, spk = coreSpk(sp);
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-  const a = clamp((sp - 200) / 1400, 0.15, 1) * (r.isPlayer ? 1 : 0.6) * (r.state === 'race' ? 1 : 0.4);
-  const wMul = r.isPlayer ? 1 : 0.7;
+  // 밝은 배경에서 'lighter'로 겹치면 무슨 색이든 하얗게 타므로 일반 합성으로 구체 색을 그대로 칠한다
+  // (선 끝이 둥글면 겹친 자리마다 구슬처럼 얼룩져서 butt)
+  ctx.save(); ctx.lineCap = 'butt';
+  const a = clamp((sp - 200) / 1400, 0.15, 1) * (r.state === 'race' ? 1 : 0.4), wMul = r.isPlayer ? 1 : 0.75;
   for (let i = 1; i < n; i++) {
     const k = i / n;
-    ctx.strokeStyle = `hsla(${(r.hue + 360 + k * 30) % 360},100%,65%,${Math.min(1, k * (0.5 + 0.4 * spk) * a)})`;
-    ctx.lineWidth = R * (1.8 + 1.4 * spk) * k * wMul;
+    ctx.strokeStyle = `hsla(${r.hue},95%,56%,${k * 0.85 * a})`;
+    ctx.lineWidth = R * (1.3 + 0.7 * spk) * k * wMul;
     ctx.beginPath(); ctx.moveTo(t[(i - 1) * 2], t[(i - 1) * 2 + 1]); ctx.lineTo(t[i * 2], t[i * 2 + 1]); ctx.stroke();
-    if (spk > 0.3 && r.isPlayer) { ctx.strokeStyle = `rgba(255,255,255,${k * 0.8 * (spk - 0.3) / 0.7})`; ctx.lineWidth = R * 0.6 * k * spk; ctx.stroke(); }
   }
   // ⚡ 강화 상태: 불꽃 잔상
   if (r.boostT > 0) {
-    const cols = ['rgba(255,180,40,0.35)', 'rgba(255,90,40,0.28)', 'rgba(255,230,120,0.22)'];
-    [4, 8, 13].forEach((j, idx) => { if (j >= n) return; const i = n - 1 - j; ctx.fillStyle = cols[idx]; ctx.beginPath(); ctx.arc(t[i * 2], t[i * 2 + 1], R * (1 - idx * 0.15), 0, TAU); ctx.fill(); });
+    const cols = ['rgba(255,170,30,0.75)', 'rgba(255,110,30,0.55)', 'rgba(255,200,60,0.4)'];
+    [4, 8, 13].forEach((j, idx) => { if (j >= n) return; const i = n - 1 - j; ctx.fillStyle = cols[idx]; ctx.beginPath(); ctx.arc(t[i * 2], t[i * 2 + 1], R * (0.5 - idx * 0.1), 0, TAU); ctx.fill(); });
   }
   ctx.restore();
 }
@@ -356,6 +356,36 @@ function drawSlip(r) {
   ctx.restore();
 }
 
+// 이스터에그: 1등은 왕관, 꼴찌는 고양이 귀 (나도 AI도). 엎치락뒤치락할 때 깜빡이지 않게 0.25초 유지된 순위만 반영
+const Hat = { crown: null, ears: null, next: {}, at: {} };
+function updateHats(race) {
+  const L = race.ranked, on = race.time > 3 && L.length > 1, want = { crown: on ? L[0] : null, ears: on ? L[L.length - 1] : null };
+  for (const k of ['crown', 'ears']) {
+    if (Hat.next[k] !== want[k]) { Hat.next[k] = want[k]; Hat.at[k] = race.time; }
+    if (!Hat[k] || !L.includes(Hat[k]) || !on || race.time - Hat.at[k] > 0.25) Hat[k] = want[k];
+  }
+}
+function hatScale() { return clamp(0.75 / View.eff(), 1, 1.5); }
+function hatH(r) { return r.alive && (r === Hat.crown || r === Hat.ears) ? 24 * hatScale() : 0; }
+function drawHat(r, cx, cy, rr) {
+  if (!hatH(r)) return;
+  const s = hatScale() * rr / R;
+  ctx.save(); ctx.translate(cx, cy - rr + 5); ctx.scale(s, s); ctx.lineJoin = 'round'; ctx.lineWidth = 3.5; ctx.strokeStyle = '#1a0630';
+  if (r === Hat.crown) {
+    ctx.rotate(Math.sin(View.time * 5) * 0.06);
+    ctx.fillStyle = '#ffd21f'; ctx.beginPath(); ctx.moveTo(-21, 0); ctx.lineTo(-25, -24); ctx.lineTo(-11, -12); ctx.lineTo(0, -30); ctx.lineTo(11, -12); ctx.lineTo(25, -24); ctx.lineTo(21, 0); ctx.closePath(); ctx.stroke(); ctx.fill();
+    for (const [x, y, c] of [[-25, -25, '#ff4fb8'], [0, -31, '#37e0ff'], [25, -25, '#ff4fb8']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, 4, 0, TAU); ctx.fill(); }
+  } else {
+    for (const sx of [-1, 1]) {
+      const tw = Math.max(0, Math.sin(View.time * 3 + sx)) ** 8 * 0.25; // 가끔 쫑긋
+      ctx.save(); ctx.scale(sx, 1); ctx.translate(13, 7); ctx.rotate(0.12 + tw); ctx.scale(0.88, 0.88);
+      ctx.fillStyle = `hsl(${r.hue},90%,55%)`; ctx.beginPath(); ctx.moveTo(-12, 0); ctx.quadraticCurveTo(-8, -20, 2, -32); ctx.quadraticCurveTo(11, -18, 12, 2); ctx.closePath(); ctx.stroke(); ctx.fill();
+      ctx.fillStyle = '#ffc2dd'; ctx.beginPath(); ctx.moveTo(-5, -3); ctx.quadraticCurveTo(-3, -14, 2, -22); ctx.quadraticCurveTo(6, -12, 6, -2); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
 function drawRacer(r, race, focus) {
   const T = race.world.terrain, vis = racerVisual(r);
   if (vis.alpha <= 0.01) return;
@@ -417,6 +447,7 @@ function drawRacer(r, race, focus) {
   ctx.lineJoin = 'round';
   if (r.isPlayer) { ctx.lineWidth = 9; ctx.strokeStyle = '#ffffff'; ctx.stroke(path); ctx.lineWidth = 3.5; ctx.strokeStyle = '#1a0630'; ctx.stroke(path); }
   else { ctx.lineWidth = 4; ctx.strokeStyle = `hsl(${hue},80%,18%)`; ctx.stroke(path); }
+  drawHat(r, cx, cy, rr);
   // 무적/보호 실드
   if ((r.invT > 0 || r.ghostT > 0) && r.alive) {
     ctx.globalCompositeOperation = 'lighter';
@@ -440,7 +471,7 @@ function tagWeight(r, race) {
 function drawTags(vis, race) {
   const boxes = [], z = View.eff();
   for (const r of vis.filter(r => r.state !== 'out').sort((a, b) => tagWeight(b, race) - tagWeight(a, race))) {
-    const y = r.y + racerVisual(r).lift - R * racerVisual(r).scale, big = !r.isPlayer && tagWeight(r, race) > 45;
+    const y = r.y + racerVisual(r).lift - R * racerVisual(r).scale - hatH(r), big = !r.isPlayer && tagWeight(r, race) > 45;
     const b = { l: r.x - 62, r: r.x + 62, t: y - 58, b: y - 8 };
     const hit = !r.isPlayer && boxes.some(q => b.l < q.r && b.r > q.l && b.t < q.b && b.b > q.t);
     if (!hit) boxes.push(b);
@@ -448,7 +479,7 @@ function drawTags(vis, race) {
   }
 }
 function drawTag(r, race, hideName, big, z) {
-  const vis = racerVisual(r), p = race.player, y0 = r.y + vis.lift - R * vis.scale;
+  const vis = racerVisual(r), p = race.player, y0 = r.y + vis.lift - R * vis.scale - hatH(r);
   ctx.save(); ctx.textAlign = 'center'; ctx.globalAlpha = Math.max(0.35, vis.alpha);
   if (r.isPlayer) {
     const by = y0 - 34 + Math.sin(View.time * 6) * 3;
@@ -576,6 +607,7 @@ function renderWorld(race) {
   drawFinish(W0, vb, race);
   drawFinishFloor(W0, vb);
   // 그리기 순서: 탈선(뒤 레인) → 다른 레이서 → 플레이어 (어떤 상황에서도 맨 위)
+  updateHats(race);
   const vis = race.racers.filter(r => r.x > vb.l - 200 && r.x < vb.r + 200);
   vis.sort((a, b) => (a.isPlayer - b.isPlayer) || ((b.state === 'derail') - (a.state === 'derail')));
   for (const r of vis) drawTrail(r);
