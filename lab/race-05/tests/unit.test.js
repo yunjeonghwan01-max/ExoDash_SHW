@@ -3,7 +3,7 @@
 const assert = require('assert');
 const make = require('./sim-harness.js');
 const DT = 1 / 60;
-const base = () => { const g = make(); g.CFG.biomes = g.CFG.coins = false; return g; };   // LAB 04와 같은 트랙 · 물리
+const base = () => { const g = make(); g.CFG.biomes = g.CFG.coins = false; g.CFG.surviveRank = 4; return g; };   // LAB 04와 같은 트랙 · 물리
 let pass = 0, fail = 0;
 function test(name, fn) {
   try { fn(); pass++; console.log('  ✔ ' + name); }
@@ -174,7 +174,7 @@ test('순위 탈락 OFF: 플레이어는 5위 이하여도 계속 진행', () =>
   assert(f.resolved); assert(P.alive); assert.strictEqual(P.nextFin, 1);
 });
 
-test('실제 레이스: 첫 결승선 TOP4 생존 · 나머지 탈락 · 인원 보충', () => {
+test('실제 레이스: 첫 결승선 생존 순위까지 생존 · 나머지 탈락 · 인원 보충', () => {
   const { g, race } = (() => { const g = base(); Object.assign(g.CFG, { endless: true }); return { g, race: new g.Race(777) }; })();
   const p = race.player; p.brain = new g.AIBrain(g.mulberry32(5), 'steady');
   let resolved = null, early = 0;
@@ -865,6 +865,13 @@ test('긴 주행: 6개 바이옴을 이어서 8분 · 값이 깨지지 않고 �
   const { race, g } = bio(undefined, { items: true }, 88), p = race.player, seen = new Set(); p.brain = new g.AIBrain(g.mulberry32(5), 'steady');
   for (let i = 0; i < 60 * 480; i++) { p.brain.think(p, race, DT); race.update(DT); seen.add(race.zoneOf(p).biome); for (const r of race.racers) assert(Number.isFinite(r.x + r.y + r.vx + r.vy)); const t = race.world.terrain; if (i % 60 === 0) for (const r of race.racers) if (r.alive) assert(r.y < t.heightAt(r.x) + 40, '바닥 아래'); }
   assert.strictEqual(seen.size, 6); assert(race.coins.list.length < 900 && race.world.craters.length < 60 && race.world.zones.length < 6 && race.gen.marks.length < 80, [race.coins.list.length, race.world.craters.length, race.world.zones.length, race.gen.marks.length].join()); assert(race.world.terrain.ys.length < 12000);
+});
+
+test('생존 TOP 5: 5등까지 통과 · 6등부터 탈락 · 옛 저장값 4는 새 기본값으로, 새로 고른 4는 유지', () => {
+  const g = make(), race = new g.Race(7), p = race.player; assert.strictEqual(g.CFG.surviveRank, 5); p.brain = new g.AIBrain(g.mulberry32(3), 'steady'); let res = null; g.Bus.on('roundEnd', (f, r) => { res = res || r; });
+  for (let i = 0; i < 60 * 60 && !res; i++) { p.brain.think(p, race, DT); race.update(DT); } assert.deepStrictEqual([...res].map(r => !!r.q), [...res].map((r, i) => i < 5)); assert(res.length > 5);
+  g.Config.save(); const k = Object.keys(g.store).find(k => g.store[k].includes('surviveRank')), old = JSON.parse(g.store[k]); delete old.v; old.surviveRank = 4; g.store[k] = JSON.stringify(old);
+  g.Config.load(); assert.strictEqual(g.CFG.surviveRank, 5); g.Config.set('surviveRank', 4); g.CFG.surviveRank = 9; g.Config.load(); assert.strictEqual(g.CFG.surviveRank, 4);
 });
 
 test('같은 Seed는 같은 바이옴 레이스', () => { const f = () => { const { race, p } = bio(undefined, { items: true }, 12); for (let i = 0; i < 3600; i++) { p.holding = p.grounded; race.update(DT); } return race.racers.map(r => [r.x, r.y, r.coins].join()).join('|'); }; assert.strictEqual(f(), f()); });

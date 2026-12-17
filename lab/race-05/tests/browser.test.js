@@ -351,7 +351,7 @@ async function open(browser, opts = {}) {
 
   await test('코인 · 약탈 연출: 먹으면 HUD가 오르고, 약탈 코인은 흩어졌다가 모두 승자에게 돌아온다', async () => {
     const { ctx, page, errors } = await open(browser);
-    const s = await page.evaluate(() => { const L = RaceLab; L.CFG.endless = true; L.start('same', 'CITY'); L.autopilot(true); L.sim(6); const r = L.race, p = r.player, o = r.racers.find(x => !x.isPlayer && x.alive); const got = p.coinGot; p.coins = 100; o.coins = 40; o.x = p.x - 20; o.y = p.y; r.coins.steal(p, o, 300, true); const held = p.coins, n = L.CoinFX.loot.length; L.sim(0.2); let far = 0; for (const q of L.CoinFX.loot) far = Math.max(far, Math.hypot(q.x - p.x, q.y - p.y)); L.sim(2.5); return { got, n, far, left: L.CoinFX.loot.length, p: held, st: p.coinStole }; });
+    const s = await page.evaluate(() => { const L = RaceLab; L.CFG.endless = true; L.start('same', 'CITY'); L.autopilot(true); L.sim(6); const r = L.race, p = r.player, o = r.racers.find(x => !x.isPlayer && x.alive); const got = p.coinGot; p.coins = 100; o.coins = 40; o.x = p.x - 20; o.y = p.y; r.coins.steal(p, o, 300, true); const held = p.coins, mine = L.CoinFX.loot.slice(), n = mine.length; L.sim(0.2); let far = 0; for (const q of L.CoinFX.loot) far = Math.max(far, Math.hypot(q.x - p.x, q.y - p.y)); L.sim(2.5); return { got, n, far, left: L.CoinFX.loot.filter(q => mine.includes(q)).length, p: held, st: p.coinStole }; });
     ok(s.got > 0 && s.n >= 20 && s.far > 60 && s.left === 0 && s.p === 100 && s.st >= 40, JSON.stringify(s)); ok(!errors.length, errors.join()); await ctx.close();
   });
 

@@ -8,7 +8,7 @@ const CFG_SCHEMA = [
   // ---------------- RACE ----------------
   { tab: 'RACE', key: 'racers', type: 'range', min: 2, max: 16, step: 1, def: 8, apply: 'restart', label: '참가자 수', desc: '플레이어 포함 총 인원. 라운드마다 이 숫자까지 새 경쟁자가 보충된다.' },
   { tab: 'RACE', key: 'roundLen', type: 'range', min: 600, max: 5000, step: 50, def: 1900, unit: 'm', apply: 'next', label: '라운드 길이', desc: '결승선 사이 거리. 아직 만들어지지 않은 결승선부터 적용 (약 300m 앞까지는 이미 생성됨).' },
-  { tab: 'RACE', key: 'surviveRank', type: 'range', min: 1, max: 15, step: 1, def: 4, apply: 'live', label: '생존 가능 순위', desc: '결승선을 이 순위 안에 통과하면 다음 라운드. 이 인원이 통과하는 순간 나머지는 탈락.' },
+  { tab: 'RACE', key: 'surviveRank', type: 'range', min: 1, max: 15, step: 1, def: 5, apply: 'live', label: '생존 가능 순위', desc: '결승선을 이 순위 안에 통과하면 다음 라운드. 이 인원이 통과하는 순간 나머지는 탈락.' },
   { tab: 'RACE', key: 'rankElim', adv: true, type: 'bool', def: true, apply: 'live', label: '순위 탈락 (플레이어)', desc: 'OFF: 플레이어는 결승선 순위로 탈락하지 않는다. AI 탈락·보충은 그대로.' },
   { tab: 'RACE', key: 'endless', adv: true, type: 'bool', def: false, apply: 'live', label: '무한 생존 테스트', desc: '플레이어는 순위·CRASH 어떤 이유로도 탈락하지 않는다 (내구도 1에서 멈춤). 장시간 관찰용.' },
 
@@ -95,7 +95,7 @@ const CFG_SCHEMA = [
   { tab: 'AI', key: 'aggr', type: 'range', min: 0, max: 2.5, step: 0.1, def: 1, unit: '×', apply: 'live', label: '공격성', desc: '전술 행동 중 공격(CRASH 시도 · 몸싸움)을 고르는 비중. 0 = 일부러 공격하지 않음.' },
   { tab: 'AI', key: 'rubber', type: 'bool', def: true, apply: 'live', label: '경쟁 유지 보정', desc: '처진 AI는 더 집중하고 크게 앞선 AI는 여유를 부린다 (최대 속도·판정은 동일). 결승선 직전에는 꺼진다. 순간이동 없음.' },
   { tab: 'AI', key: 'rubberStr', type: 'range', min: 0, max: 1, step: 0.05, def: 0.5, apply: 'live', label: '보정 강도', desc: '집중도 변화 폭 + 가속력 ±(최대 강도에서 +18% / −12%).' },
-  { tab: 'AI', key: 'tailSpread', type: 'range', min: 0, max: 2.5, step: 0.1, def: 1, unit: '×', apply: 'live', label: '하위권 퍼뜨리기', desc: '생존권 밖(5위~) AI를 순위마다 뒤로 벌린다. 한 번 맞아도 줄줄이 추월당하지 않게. 0 = 뭉침. 결승선 직전에는 꺼진다.' },
+  { tab: 'AI', key: 'tailSpread', type: 'range', min: 0, max: 2.5, step: 0.1, def: 1, unit: '×', apply: 'live', label: '하위권 퍼뜨리기', desc: '생존권 밖 AI를 순위마다 뒤로 벌린다. 한 번 맞아도 줄줄이 추월당하지 않게. 0 = 뭉침. 결승선 직전에는 꺼진다.' },
   { tab: 'AI', key: 'lv1', type: 'range', min: 0, max: 100, step: 5, def: 50, apply: 'live', adv: true, label: 'LV.1 순수 주행 비중', desc: '네 값의 비율로 작동. 역할·라운드 분포와 곱해진다.' },
   { tab: 'AI', key: 'lv2', type: 'range', min: 0, max: 100, step: 5, def: 25, apply: 'live', adv: true, label: 'LV.2 의도적 상호작용 비중', desc: '공격 · 슬립 추월 · 몸싸움 · 회피를 눈앞 상황만 보고 실행.' },
   { tab: 'AI', key: 'lv3', type: 'range', min: 0, max: 100, step: 5, def: 15, apply: 'live', adv: true, label: 'LV.3 예측 비중', desc: '착지 시점의 상대 위치와 성공/실패 확률을 어림한 뒤 실행.' },
@@ -209,9 +209,10 @@ const Config = {
   load() {
     let d = null;
     try { d = JSON.parse(localStorage.getItem(CFG_KEY) || 'null'); } catch (e) { d = null; }
+    if (d && !d.v && d.surviveRank === 4) delete d.surviveRank;   // lab05a에 저장된 옛 기본값(TOP 4) → 새 기본값(TOP 5)
     Object.assign(CFG, this.sanitize(d));
   },
-  save() { try { localStorage.setItem(CFG_KEY, JSON.stringify(CFG)); } catch (e) { /* storage blocked */ } },
+  save() { try { localStorage.setItem(CFG_KEY, JSON.stringify(Object.assign({ v: 2 }, CFG))); } catch (e) { /* storage blocked */ } },
   reset() { Object.assign(CFG, this.defaults()); this.save(); },
   set(key, v) { const o = Object.assign({}, CFG, { [key]: v }); Object.assign(CFG, this.sanitize(o)); this.save(); },
   resetItem(id) { for (const s of CFG_SCHEMA) if (s.item === id) CFG[s.key] = s.def; this.save(); },
